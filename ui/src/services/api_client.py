@@ -251,6 +251,16 @@ class APIClient(QObject):
             params["month"] = month
         return self._make_request("GET", "/month", params=params)
 
+    def get_month_async(
+        self,
+        year: Optional[int] = None,
+        month: Optional[int] = None,
+        on_success: Optional[Callable] = None,
+        on_error: Optional[Callable] = None,
+    ) -> None:
+        """Get monthly calendar data asynchronously."""
+        self._run_async(lambda: self.get_month(year, month), on_success, on_error)
+
     # Weather endpoint
     def get_weather(self) -> Dict[str, Any]:
         """Get weather data synchronously."""

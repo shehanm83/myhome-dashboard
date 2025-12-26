@@ -169,16 +169,16 @@
 
 ### Backend Implementation for User Story 4
 
-- [ ] T068 [US4] Implement /api/week endpoint in backend/src/api/routes/week.py
-- [ ] T069 [US4] Create WeekResponse Pydantic schema in backend/src/schemas/week.py
+- [X] T068 [US4] Implement /api/week endpoint in backend/src/api/routes/week.py
+- [X] T069 [US4] Create WeekResponse Pydantic schema in backend/src/schemas/week.py
 
 ### UI Implementation for User Story 4
 
-- [ ] T070 [US4] Implement Week View screen in ui/src/views/week_view.py
-- [ ] T071 [US4] Create 7-day calendar grid component in ui/src/components/week_grid.py
-- [ ] T072 [US4] Display event titles (truncated for density) in ui/src/components/week_grid.py
-- [ ] T073 [US4] Add today highlight indicator in ui/src/views/week_view.py
-- [ ] T074 [US4] Ensure no scrolling required for default view in ui/src/views/week_view.py
+- [X] T070 [US4] Implement Week View screen in ui/src/views/week_view.py
+- [X] T071 [US4] Create 7-day calendar grid component in ui/src/components/week_grid.py
+- [X] T072 [US4] Display event titles (truncated for density) in ui/src/components/week_grid.py
+- [X] T073 [US4] Add today highlight indicator in ui/src/views/week_view.py
+- [X] T074 [US4] Ensure no scrolling required for default view in ui/src/views/week_view.py
 
 **Checkpoint**: Week View displays 7-day overview with event titles
 
@@ -192,15 +192,15 @@
 
 ### Backend Implementation for User Story 5
 
-- [ ] T075 [US5] Implement /api/month endpoint in backend/src/api/routes/month.py
-- [ ] T076 [US5] Create MonthResponse Pydantic schema in backend/src/schemas/month.py
+- [X] T075 [US5] Implement /api/month endpoint in backend/src/api/routes/month.py
+- [X] T076 [US5] Create MonthResponse Pydantic schema in backend/src/schemas/month.py
 
 ### UI Implementation for User Story 5
 
-- [ ] T077 [US5] Implement Month View screen in ui/src/views/month_view.py
-- [ ] T078 [US5] Create monthly calendar grid component in ui/src/components/month_grid.py
-- [ ] T079 [US5] Add event indicator dots for days with events in ui/src/components/month_grid.py
-- [ ] T080 [US5] Add today highlight indicator in ui/src/views/month_view.py
+- [X] T077 [US5] Implement Month View screen in ui/src/views/month_view.py
+- [X] T078 [US5] Create monthly calendar grid component in ui/src/components/month_grid.py
+- [X] T079 [US5] Add event indicator dots for days with events in ui/src/components/month_grid.py
+- [X] T080 [US5] Add today highlight indicator in ui/src/views/month_view.py
 
 **Checkpoint**: Month View displays calendar grid with event indicators
 

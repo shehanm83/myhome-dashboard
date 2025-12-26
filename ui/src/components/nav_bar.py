@@ -140,8 +140,8 @@ class NavigationBar(QWidget):
         ("clock", "Clock", "🕐"),
         ("today", "Today", "📅"),
         ("week", "Week", "📆"),
+        ("month", "Month", "🗓"),
         ("weather", "Weather", "🌤"),
-        ("notes", "Notes", "📝"),
     ]
 
     # Bar styling
