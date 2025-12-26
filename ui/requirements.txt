@@ -1,0 +1,27 @@
+# Home Dashboard UI Dependencies
+# Python 3.11+
+
+# Qt Framework
+PySide6>=6.8.0
+
+# GPIO (Raspberry Pi)
+gpiozero>=2.0.1
+
+# Display Brightness Control
+rpi-backlight>=2.6.0
+
+# HTTP Client
+requests>=2.32.0
+
+# Configuration
+pyyaml>=6.0.2
+pydantic>=2.10.0
+pydantic-settings>=2.6.0
+
+# Testing
+pytest>=8.3.0
+pytest-qt>=4.4.0
+pytest-cov>=6.0.0
+
+# Development
+ruff>=0.8.0

@@ -1,0 +1,25 @@
+# Home Dashboard Backend Configuration Example
+# Copy this file to config.yaml and customize for your setup
+
+server:
+  host: 0.0.0.0
+  port: 8000
+  reload: false  # Set to true for development
+
+database:
+  path: ./data/dashboard.db
+
+google_calendar:
+  credentials_file: credentials.json  # OAuth2 credentials from Google Cloud Console
+  token_file: token.json  # Generated after OAuth flow
+  sync_interval_minutes: 5
+
+weather:
+  # Set your location for weather data (Open-Meteo API)
+  latitude: 37.7749  # Example: San Francisco
+  longitude: -122.4194
+  sync_interval_minutes: 30
+
+temperature:
+  sensor_id: room1
+  read_interval_seconds: 15

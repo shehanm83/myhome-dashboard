@@ -22,14 +22,14 @@
 
 **Purpose**: Project initialization and basic structure for both backend and UI components
 
-- [ ] T001 Create project directory structure per implementation plan (backend/, ui/, specs/)
-- [ ] T002 [P] Initialize backend Python project with requirements.txt in backend/requirements.txt
-- [ ] T003 [P] Initialize UI Python project with requirements.txt in ui/requirements.txt
-- [ ] T004 [P] Create backend configuration module in backend/src/config.py
-- [ ] T005 [P] Create UI configuration module in ui/src/config.py
-- [ ] T006 [P] Setup backend pytest configuration in backend/tests/conftest.py
-- [ ] T007 [P] Setup UI pytest-qt configuration in ui/tests/conftest.py
-- [ ] T008 Create example configuration files (backend/config.example.yaml, ui/config.example.yaml)
+- [X] T001 Create project directory structure per implementation plan (backend/, ui/, specs/)
+- [X] T002 [P] Initialize backend Python project with requirements.txt in backend/requirements.txt
+- [X] T003 [P] Initialize UI Python project with requirements.txt in ui/requirements.txt
+- [X] T004 [P] Create backend configuration module in backend/src/config.py
+- [X] T005 [P] Create UI configuration module in ui/src/config.py
+- [X] T006 [P] Setup backend pytest configuration in backend/tests/conftest.py
+- [X] T007 [P] Setup UI pytest-qt configuration in ui/tests/conftest.py
+- [X] T008 Create example configuration files (backend/config.example.yaml, ui/config.example.yaml)
 
 ---
 
@@ -39,24 +39,24 @@
 
 **Backend Foundations:**
 
-- [ ] T009 Setup SQLite database connection and session management in backend/src/database.py
-- [ ] T010 Create base SQLAlchemy model class in backend/src/models/base.py
-- [ ] T011 [P] Create SystemSettings model in backend/src/models/settings.py
-- [ ] T012 Implement database initialization script in backend/src/models/init_db.py
-- [ ] T013 Create FastAPI application factory in backend/src/api/main.py
-- [ ] T014 [P] Implement health check endpoint in backend/src/api/routes/health.py
-- [ ] T015 [P] Implement settings CRUD endpoints in backend/src/api/routes/settings.py
-- [ ] T016 Setup error handling middleware in backend/src/api/middleware.py
-- [ ] T017 Create Pydantic schemas for API responses in backend/src/schemas/base.py
+- [X] T009 Setup SQLite database connection and session management in backend/src/database.py
+- [X] T010 Create base SQLAlchemy model class in backend/src/models/base.py
+- [X] T011 [P] Create SystemSettings model in backend/src/models/settings.py
+- [X] T012 Implement database initialization script in backend/src/models/init_db.py
+- [X] T013 Create FastAPI application factory in backend/src/api/main.py
+- [X] T014 [P] Implement health check endpoint in backend/src/api/routes/health.py
+- [X] T015 [P] Implement settings CRUD endpoints in backend/src/api/routes/settings.py
+- [X] T016 Setup error handling middleware in backend/src/api/middleware.py
+- [X] T017 Create Pydantic schemas for API responses in backend/src/schemas/base.py
 
 **UI Foundations:**
 
-- [ ] T018 Create PySide6 application entry point in ui/src/main.py
-- [ ] T019 Create base QWidget class for all views in ui/src/views/base_view.py
-- [ ] T020 Implement QStackedWidget screen manager in ui/src/controllers/navigation.py
-- [ ] T021 Create backend API client with error handling in ui/src/services/api_client.py
-- [ ] T022 Implement local data cache service in ui/src/services/data_cache.py
-- [ ] T023 [P] Create status indicator component in ui/src/components/status_indicator.py
+- [X] T018 Create PySide6 application entry point in ui/src/main.py
+- [X] T019 Create base QWidget class for all views in ui/src/views/base_view.py
+- [X] T020 Implement QStackedWidget screen manager in ui/src/controllers/navigation.py
+- [X] T021 Create backend API client with error handling in ui/src/services/api_client.py
+- [X] T022 Implement local data cache service in ui/src/services/data_cache.py
+- [X] T023 [P] Create status indicator component in ui/src/components/status_indicator.py
 
 **Checkpoint**: Foundation ready - user story implementation can now begin
 

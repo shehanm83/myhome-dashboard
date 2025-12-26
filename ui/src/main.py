@@ -1,0 +1,208 @@
+"""PySide6 application entry point.
+
+Main entry point for the Home Dashboard UI application.
+"""
+
+import logging
+import sys
+from typing import Optional
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from src.config import get_settings
+from src.controllers.navigation import NavigationController
+from src.services.api_client import APIClient
+from src.services.data_cache import DataCache
+
+logger = logging.getLogger(__name__)
+
+
+class MainWindow(QMainWindow):
+    """Main application window.
+
+    Manages the overall application layout and services.
+    """
+
+    def __init__(self) -> None:
+        """Initialize the main window."""
+        super().__init__()
+
+        self._settings = get_settings()
+
+        # Initialize services
+        self._api_client = APIClient()
+        self._data_cache = DataCache()
+
+        # Set up UI
+        self._setup_window()
+        self._setup_navigation()
+        self._connect_signals()
+
+        # Start health check timer
+        self._setup_health_check()
+
+    def _setup_window(self) -> None:
+        """Configure the main window properties."""
+        self.setWindowTitle("Home Dashboard")
+
+        # Set dark background
+        self.setStyleSheet("""
+            QMainWindow {
+                background-color: #1a1a2e;
+            }
+        """)
+
+        # Central widget with stacked layout
+        self._central_widget = QWidget()
+        self.setCentralWidget(self._central_widget)
+
+        self._main_layout = QVBoxLayout(self._central_widget)
+        self._main_layout.setContentsMargins(0, 0, 0, 0)
+        self._main_layout.setSpacing(0)
+
+        # Stack for views
+        self._stack = QStackedWidget()
+        self._main_layout.addWidget(self._stack)
+
+    def _setup_navigation(self) -> None:
+        """Set up the navigation controller."""
+        self._navigation = NavigationController(self._stack, self)
+
+        # Register views (placeholder - actual views registered in Phase 3+)
+        # Views will be registered when implemented:
+        # self._navigation.register_view("clock", ClockView)
+        # self._navigation.register_view("today", TodayView)
+        # etc.
+
+        logger.info("Navigation controller initialized")
+
+    def _connect_signals(self) -> None:
+        """Connect service signals."""
+        # API client signals
+        self._api_client.connection_status_changed.connect(
+            self._on_connection_changed
+        )
+
+        # Navigation signals
+        self._navigation.view_changed.connect(self._on_view_changed)
+
+    def _setup_health_check(self) -> None:
+        """Set up periodic health check."""
+        self._health_timer = QTimer(self)
+        self._health_timer.timeout.connect(self._check_health)
+        self._health_timer.start(30000)  # Check every 30 seconds
+
+        # Initial health check
+        QTimer.singleShot(1000, self._check_health)
+
+    def _check_health(self) -> None:
+        """Perform health check against backend."""
+        self._api_client.get_health_async(
+            on_success=self._on_health_success,
+            on_error=self._on_health_error,
+        )
+
+    def _on_health_success(self, data: dict) -> None:
+        """Handle successful health check."""
+        logger.debug(f"Health check: {data.get('status', 'unknown')}")
+
+    def _on_health_error(self, error: str) -> None:
+        """Handle health check failure."""
+        logger.warning(f"Health check failed: {error}")
+
+    def _on_connection_changed(self, connected: bool) -> None:
+        """Handle backend connection status change."""
+        status = "connected" if connected else "disconnected"
+        logger.info(f"Backend {status}")
+
+    def _on_view_changed(self, view_name: str) -> None:
+        """Handle view change."""
+        logger.debug(f"View changed to: {view_name}")
+
+    @property
+    def api_client(self) -> APIClient:
+        """Get the API client instance."""
+        return self._api_client
+
+    @property
+    def data_cache(self) -> DataCache:
+        """Get the data cache instance."""
+        return self._data_cache
+
+    @property
+    def navigation(self) -> NavigationController:
+        """Get the navigation controller."""
+        return self._navigation
+
+    def closeEvent(self, event) -> None:
+        """Handle window close."""
+        logger.info("Application closing...")
+        self._health_timer.stop()
+        event.accept()
+
+
+def setup_logging() -> None:
+    """Configure application logging."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        handlers=[
+            logging.StreamHandler(sys.stdout),
+        ],
+    )
+
+
+def create_application() -> QApplication:
+    """Create and configure the Qt application.
+
+    Returns:
+        Configured QApplication instance.
+    """
+    app = QApplication(sys.argv)
+    app.setApplicationName("Home Dashboard")
+    app.setApplicationVersion("1.0.0")
+    app.setOrganizationName("HomeDashboard")
+
+    return app
+
+
+def run_app() -> int:
+    """Run the application.
+
+    Returns:
+        Exit code.
+    """
+    setup_logging()
+    logger.info("Starting Home Dashboard UI...")
+
+    # Get settings
+    settings = get_settings()
+
+    # Create application
+    app = create_application()
+
+    # Create main window
+    window = MainWindow()
+
+    # Configure window mode
+    if settings.display.fullscreen:
+        window.showFullScreen()
+    else:
+        window.resize(800, 480)  # Default Pi display size
+        window.show()
+
+    logger.info("Application started")
+
+    # Run event loop
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(run_app())
