@@ -70,12 +70,12 @@
 
 ### Implementation for User Story 1
 
-- [ ] T024 [US1] Create clock widget component with large HH:MM display in ui/src/components/clock_widget.py
-- [ ] T025 [US1] Implement full-screen clock view in ui/src/views/clock_view.py
-- [ ] T026 [US1] Add 1-second QTimer for clock updates in ui/src/views/clock_view.py
-- [ ] T027 [US1] Configure application to boot into clock view in ui/src/main.py
-- [ ] T028 [US1] Add fullscreen kiosk mode configuration in ui/src/main.py
-- [ ] T029 [US1] Style clock for readability at 2-3 meters (large font, high contrast) in ui/src/views/clock_view.py
+- [X] T024 [US1] Create clock widget component with large HH:MM display in ui/src/components/clock_widget.py
+- [X] T025 [US1] Implement full-screen clock view in ui/src/views/clock_view.py
+- [X] T026 [US1] Add 1-second QTimer for clock updates in ui/src/views/clock_view.py
+- [X] T027 [US1] Configure application to boot into clock view in ui/src/main.py
+- [X] T028 [US1] Add fullscreen kiosk mode configuration in ui/src/main.py
+- [X] T029 [US1] Style clock for readability at 2-3 meters (large font, high contrast) in ui/src/views/clock_view.py
 
 **Checkpoint**: Full-screen clock displays and updates every second - MVP deliverable
 

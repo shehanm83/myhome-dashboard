@@ -5,7 +5,6 @@ Main entry point for the Home Dashboard UI application.
 
 import logging
 import sys
-from typing import Optional
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
@@ -20,6 +19,7 @@ from src.config import get_settings
 from src.controllers.navigation import NavigationController
 from src.services.api_client import APIClient
 from src.services.data_cache import DataCache
+from src.views.clock_view import ClockView
 
 logger = logging.getLogger(__name__)
 
@@ -75,13 +75,18 @@ class MainWindow(QMainWindow):
         """Set up the navigation controller."""
         self._navigation = NavigationController(self._stack, self)
 
-        # Register views (placeholder - actual views registered in Phase 3+)
-        # Views will be registered when implemented:
-        # self._navigation.register_view("clock", ClockView)
+        # Register views
+        self._navigation.register_view("clock", ClockView, preload=True)
+
+        # Additional views registered when implemented:
         # self._navigation.register_view("today", TodayView)
+        # self._navigation.register_view("week", WeekView)
         # etc.
 
         logger.info("Navigation controller initialized")
+
+        # Navigate to default view (clock)
+        self._navigation.navigate_to("clock")
 
     def _connect_signals(self) -> None:
         """Connect service signals."""
@@ -191,12 +196,21 @@ def run_app() -> int:
     # Create main window
     window = MainWindow()
 
-    # Configure window mode
+    # Configure kiosk mode for production display
     if settings.display.fullscreen:
+        # Remove window frame for true kiosk mode
+        window.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
+        )
+        # Hide mouse cursor for touch-only interface
+        window.setCursor(Qt.CursorShape.BlankCursor)
         window.showFullScreen()
+        logger.info("Started in fullscreen kiosk mode")
     else:
+        # Development mode with window frame
         window.resize(800, 480)  # Default Pi display size
         window.show()
+        logger.info("Started in windowed mode")
 
     logger.info("Application started")
 
