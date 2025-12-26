@@ -28,6 +28,7 @@ class ClockView(BaseView):
         - Touch anywhere to navigate to the weekly calendar
         - Modern light theme with subtle gradients
         - Resource-efficient (timer pauses when view inactive)
+        - No navigation bar (full-screen clock display)
     """
 
     # Update interval in milliseconds
@@ -38,6 +39,9 @@ class ClockView(BaseView):
 
     # Override base colors for light theme
     BACKGROUND_COLOR = "#f0f2f5"
+
+    # Clock view doesn't show nav bar for maximum clock visibility
+    SHOW_NAV_BAR = False
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         """Initialize the clock view."""

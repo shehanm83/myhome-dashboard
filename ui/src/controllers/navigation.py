@@ -1,13 +1,14 @@
 """Screen navigation controller using QStackedWidget.
 
-Manages screen transitions and view lifecycle.
+Manages screen transitions and view lifecycle with optimizations
+for sub-100ms screen transitions on resource-constrained devices.
 """
 
 import logging
-from typing import Dict, Optional, Type
+from typing import Callable, Dict, List, Optional, Type
 
-from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QStackedWidget, QWidget
+from PySide6.QtCore import QElapsedTimer, QObject, QTimer, Signal
+from PySide6.QtWidgets import QStackedWidget
 
 from src.views.base_view import BaseView
 
@@ -18,19 +19,26 @@ class NavigationController(QObject):
     """Manages navigation between views using QStackedWidget.
 
     Handles view registration, preloading, and smooth transitions.
+    Optimized for sub-100ms screen transitions through preloading
+    and efficient widget switching.
 
     Signals:
         view_changed: Emitted when the current view changes.
         transition_started: Emitted when a transition begins.
         transition_completed: Emitted when a transition ends.
+        user_activity: Emitted on any navigation action (for inactivity tracking).
     """
 
     view_changed = Signal(str)  # View name
     transition_started = Signal(str, str)  # from_view, to_view
     transition_completed = Signal(str, str)  # from_view, to_view
+    user_activity = Signal()  # Emitted on navigation for inactivity tracking
 
     # Default view to show
     DEFAULT_VIEW = "clock"
+
+    # Performance target (milliseconds)
+    TRANSITION_TARGET_MS = 100
 
     def __init__(
         self,
@@ -50,6 +58,11 @@ class NavigationController(QObject):
         self._view_classes: Dict[str, Type[BaseView]] = {}
         self._current_view: Optional[str] = None
         self._previous_view: Optional[str] = None
+        self._preload_queue: List[str] = []
+        self._preload_timer: Optional[QTimer] = None
+        self._transition_timer = QElapsedTimer()
+        self._last_transition_ms: float = 0.0
+        self._view_change_callbacks: List[Callable[[str], None]] = []
 
     def register_view(
         self,
@@ -62,7 +75,7 @@ class NavigationController(QObject):
         Args:
             name: Unique name for the view.
             view_class: View class to instantiate.
-            preload: If True, instantiate the view immediately.
+            preload: If True, queue the view for preloading.
         """
         if name in self._view_classes:
             logger.warning(f"View '{name}' already registered, replacing.")
@@ -70,6 +83,56 @@ class NavigationController(QObject):
         self._view_classes[name] = view_class
 
         if preload:
+            # Queue for deferred preloading to avoid blocking startup
+            self._preload_queue.append(name)
+
+    def add_view_change_callback(self, callback: Callable[[str], None]) -> None:
+        """Add a callback to be called on view changes.
+
+        Args:
+            callback: Function taking view name as argument.
+        """
+        self._view_change_callbacks.append(callback)
+
+    def remove_view_change_callback(self, callback: Callable[[str], None]) -> None:
+        """Remove a view change callback.
+
+        Args:
+            callback: Previously added callback function.
+        """
+        if callback in self._view_change_callbacks:
+            self._view_change_callbacks.remove(callback)
+
+    def start_preloading(self, delay_ms: int = 100) -> None:
+        """Start deferred preloading of queued views.
+
+        Call this after the main window is shown to avoid
+        blocking the initial display.
+
+        Args:
+            delay_ms: Delay between preloading each view.
+        """
+        if not self._preload_queue:
+            logger.debug("No views queued for preloading")
+            return
+
+        logger.info(f"Starting preload of {len(self._preload_queue)} views")
+
+        self._preload_timer = QTimer(self)
+        self._preload_timer.timeout.connect(self._preload_next)
+        self._preload_timer.start(delay_ms)
+
+    def _preload_next(self) -> None:
+        """Preload the next view in the queue."""
+        if not self._preload_queue:
+            if self._preload_timer:
+                self._preload_timer.stop()
+                self._preload_timer = None
+            logger.info("View preloading complete")
+            return
+
+        name = self._preload_queue.pop(0)
+        if name not in self._views:
             self._preload_view(name)
 
     def _preload_view(self, name: str) -> BaseView:
@@ -117,6 +180,8 @@ class NavigationController(QObject):
     def navigate_to(self, name: str) -> bool:
         """Navigate to a named view.
 
+        Optimized for sub-100ms transitions through preloading.
+
         Args:
             name: Name of the view to navigate to.
 
@@ -130,6 +195,9 @@ class NavigationController(QObject):
         if name == self._current_view:
             logger.debug(f"Already on view: {name}")
             return True
+
+        # Start timing the transition
+        self._transition_timer.start()
 
         # Get views
         from_view_name = self._current_view
@@ -147,15 +215,37 @@ class NavigationController(QObject):
         self._previous_view = self._current_view
         self._current_view = name
 
-        # Show new view
+        # Show new view - this is the critical path for performance
         self._stack.setCurrentWidget(to_view)
 
         # Activate new view
         to_view.activate()
 
+        # Measure transition time
+        self._last_transition_ms = self._transition_timer.elapsed()
+
+        # Log performance
+        if self._last_transition_ms > self.TRANSITION_TARGET_MS:
+            logger.warning(
+                f"Transition to '{name}' took {self._last_transition_ms:.1f}ms "
+                f"(target: {self.TRANSITION_TARGET_MS}ms)"
+            )
+        else:
+            logger.debug(
+                f"Transition to '{name}' completed in {self._last_transition_ms:.1f}ms"
+            )
+
         # Emit signals
         self.view_changed.emit(name)
         self.transition_completed.emit(from_view_name or "", name)
+        self.user_activity.emit()
+
+        # Notify callbacks
+        for callback in self._view_change_callbacks:
+            try:
+                callback(name)
+            except Exception as e:
+                logger.error(f"View change callback error: {e}")
 
         logger.info(f"Navigated to: {name}")
         return True
@@ -171,12 +261,23 @@ class NavigationController(QObject):
         return False
 
     def go_home(self) -> bool:
-        """Navigate to the default home view.
+        """Navigate to the default home view (clock).
 
         Returns:
             True if navigation succeeded.
         """
         return self.navigate_to(self.DEFAULT_VIEW)
+
+    @property
+    def last_transition_ms(self) -> float:
+        """Get the duration of the last transition in milliseconds."""
+        return self._last_transition_ms
+
+    def is_preloading(self) -> bool:
+        """Check if view preloading is in progress."""
+        return bool(self._preload_queue) or (
+            self._preload_timer is not None and self._preload_timer.isActive()
+        )
 
     @property
     def current_view(self) -> Optional[str]:

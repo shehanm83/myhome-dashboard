@@ -16,10 +16,12 @@ from PySide6.QtWidgets import (
 )
 
 from src.config import get_settings
+from src.controllers.inactivity import InactivityController
 from src.controllers.navigation import NavigationController
 from src.services.api_client import APIClient
 from src.services.data_cache import DataCache
 from src.views.clock_view import ClockView
+from src.views.week_view import WeekView
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +45,7 @@ class MainWindow(QMainWindow):
         # Set up UI
         self._setup_window()
         self._setup_navigation()
+        self._setup_inactivity_controller()
         self._connect_signals()
 
         # Start health check timer
@@ -75,18 +78,57 @@ class MainWindow(QMainWindow):
         """Set up the navigation controller."""
         self._navigation = NavigationController(self._stack, self)
 
-        # Register views
+        # Register views - preloading is deferred until after window is shown
         self._navigation.register_view("clock", ClockView, preload=True)
+        self._navigation.register_view("week", WeekView, preload=True)
 
         # Additional views registered when implemented:
-        # self._navigation.register_view("today", TodayView)
-        # self._navigation.register_view("week", WeekView)
-        # etc.
+        # self._navigation.register_view("today", TodayView, preload=True)
+        # self._navigation.register_view("weather", WeatherView, preload=True)
+        # self._navigation.register_view("notes", NotesView, preload=True)
+
+        # Add callback to update nav bar on view changes
+        self._navigation.add_view_change_callback(self._on_nav_view_changed)
 
         logger.info("Navigation controller initialized")
 
-        # Navigate to default view (clock)
+        # Navigate to default view (clock) - this preloads clock immediately
         self._navigation.navigate_to("clock")
+
+    def _setup_inactivity_controller(self) -> None:
+        """Set up the inactivity timeout controller."""
+        self._inactivity = InactivityController(
+            timeout_seconds=self._settings.display.inactivity_timeout,
+            parent=self,
+        )
+
+        # Connect navigation activity to inactivity controller
+        self._navigation.user_activity.connect(self._inactivity.on_user_activity)
+        self._navigation.view_changed.connect(self._inactivity.on_view_changed)
+
+        # Connect inactivity timeout to return to clock
+        self._inactivity.inactivity_timeout.connect(self._on_inactivity_timeout)
+
+        logger.info(
+            f"Inactivity controller initialized: {self._settings.display.inactivity_timeout}s timeout"
+        )
+
+    def _on_inactivity_timeout(self) -> None:
+        """Handle inactivity timeout - return to clock view."""
+        logger.info("Inactivity timeout - returning to clock")
+        self._navigation.go_home()
+
+    def _on_nav_view_changed(self, view_name: str) -> None:
+        """Update nav bar state when view changes.
+
+        Args:
+            view_name: Name of the new current view.
+        """
+        # Update nav bar in all views that have one
+        for vn in self._navigation._views:
+            view = self._navigation.get_view(vn)
+            if view and hasattr(view, 'set_nav_bar_current_view'):
+                view.set_nav_bar_current_view(view_name)
 
     def _connect_signals(self) -> None:
         """Connect service signals."""
@@ -146,10 +188,16 @@ class MainWindow(QMainWindow):
         """Get the navigation controller."""
         return self._navigation
 
+    @property
+    def inactivity_controller(self) -> InactivityController:
+        """Get the inactivity controller."""
+        return self._inactivity
+
     def closeEvent(self, event) -> None:
         """Handle window close."""
         logger.info("Application closing...")
         self._health_timer.stop()
+        self._inactivity.stop()
         event.accept()
 
 
@@ -212,10 +260,29 @@ def run_app() -> int:
         window.show()
         logger.info("Started in windowed mode")
 
+    # Start deferred operations after window is shown
+    # This ensures the UI is responsive immediately
+    QTimer.singleShot(200, lambda: _start_deferred_operations(window))
+
     logger.info("Application started")
 
     # Run event loop
     return app.exec()
+
+
+def _start_deferred_operations(window: MainWindow) -> None:
+    """Start operations that should run after the window is visible.
+
+    Args:
+        window: The main application window.
+    """
+    # Start preloading additional views
+    window.navigation.start_preloading(delay_ms=100)
+
+    # Start inactivity tracking
+    window.inactivity_controller.start()
+
+    logger.debug("Deferred operations started")
 
 
 if __name__ == "__main__":

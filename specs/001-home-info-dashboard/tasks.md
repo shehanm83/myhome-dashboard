@@ -89,14 +89,14 @@
 
 ### Implementation for User Story 2
 
-- [ ] T030 [US2] Create navigation bar component in ui/src/components/nav_bar.py
-- [ ] T031 [US2] Implement screen preloading in QStackedWidget in ui/src/controllers/navigation.py
-- [ ] T032 [US2] Add touch event handler for clock-to-calendar transition in ui/src/views/clock_view.py
-- [ ] T033 [US2] Implement inactivity timeout controller in ui/src/controllers/inactivity.py
-- [ ] T034 [US2] Configure 2-minute default inactivity timeout in ui/src/config.py
-- [ ] T035 [US2] Add return-to-clock on inactivity timeout in ui/src/controllers/inactivity.py
-- [ ] T036 [US2] Integrate navigation bar into all views in ui/src/views/base_view.py
-- [ ] T037 [US2] Ensure screen transitions complete under 100ms (preload optimization) in ui/src/controllers/navigation.py
+- [X] T030 [US2] Create navigation bar component in ui/src/components/nav_bar.py
+- [X] T031 [US2] Implement screen preloading in QStackedWidget in ui/src/controllers/navigation.py
+- [X] T032 [US2] Add touch event handler for clock-to-calendar transition in ui/src/views/clock_view.py
+- [X] T033 [US2] Implement inactivity timeout controller in ui/src/controllers/inactivity.py
+- [X] T034 [US2] Configure 2-minute default inactivity timeout in ui/src/config.py
+- [X] T035 [US2] Add return-to-clock on inactivity timeout in ui/src/controllers/inactivity.py
+- [X] T036 [US2] Integrate navigation bar into all views in ui/src/views/base_view.py
+- [X] T037 [US2] Ensure screen transitions complete under 100ms (preload optimization) in ui/src/controllers/navigation.py
 
 **Checkpoint**: Can navigate between clock and placeholder screens via touch
 

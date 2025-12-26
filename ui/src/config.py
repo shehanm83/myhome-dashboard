@@ -3,7 +3,6 @@
 Loads configuration from YAML file with environment variable overrides.
 """
 
-import os
 from pathlib import Path
 from typing import Optional
 
