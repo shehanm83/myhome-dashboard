@@ -1,0 +1,835 @@
+openapi: 3.1.0
+info:
+  title: Home Information Dashboard API
+  description: Backend API for the Home Information Dashboard (HID) system
+  version: 1.0.0
+  contact:
+    name: HID Development Team
+
+servers:
+  - url: http://{backend_ip}:8000/api
+    description: Local network backend (Raspberry Pi 4)
+    variables:
+      backend_ip:
+        default: 192.168.1.100
+        description: Backend device IP address
+
+paths:
+  /health:
+    get:
+      summary: Health check endpoint
+      description: Returns backend service health status
+      operationId: getHealth
+      tags:
+        - System
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /today:
+    get:
+      summary: Get today's dashboard data
+      description: Returns today's events, active reminders, and current temperature
+      operationId: getTodayData
+      tags:
+        - Dashboard Views
+      parameters:
+        - name: density
+          in: query
+          description: Display density mode
+          schema:
+            type: string
+            enum: [compact, standard]
+            default: standard
+      responses:
+        '200':
+          description: Today's data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayResponse'
+        '503':
+          description: Service temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /week:
+    get:
+      summary: Get weekly calendar data
+      description: Returns 7-day calendar overview with event titles
+      operationId: getWeekData
+      tags:
+        - Dashboard Views
+      parameters:
+        - name: density
+          in: query
+          description: Display density mode
+          schema:
+            type: string
+            enum: [compact, standard]
+            default: standard
+      responses:
+        '200':
+          description: Weekly calendar data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekResponse'
+
+  /month:
+    get:
+      summary: Get monthly calendar data
+      description: Returns monthly calendar grid with event indicators
+      operationId: getMonthData
+      tags:
+        - Dashboard Views
+      parameters:
+        - name: year
+          in: query
+          description: Year (defaults to current)
+          schema:
+            type: integer
+        - name: month
+          in: query
+          description: Month 1-12 (defaults to current)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+      responses:
+        '200':
+          description: Monthly calendar data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthResponse'
+
+  /weather:
+    get:
+      summary: Get weather data
+      description: Returns current weather and 5-day forecast
+      operationId: getWeatherData
+      tags:
+        - Dashboard Views
+      responses:
+        '200':
+          description: Weather data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeatherResponse'
+
+  /temperature:
+    get:
+      summary: Get current room temperature
+      description: Returns the latest temperature reading
+      operationId: getTemperature
+      tags:
+        - Sensors
+      responses:
+        '200':
+          description: Temperature reading
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemperatureResponse'
+
+  /notes:
+    get:
+      summary: Get all notes
+      description: Returns all notes in display order
+      operationId: getNotes
+      tags:
+        - Notes
+      responses:
+        '200':
+          description: List of notes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotesResponse'
+    post:
+      summary: Create a new note
+      description: Creates a new note/memo
+      operationId: createNote
+      tags:
+        - Notes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNoteRequest'
+      responses:
+        '201':
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /notes/{noteId}:
+    put:
+      summary: Update a note
+      description: Updates an existing note
+      operationId: updateNote
+      tags:
+        - Notes
+      parameters:
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateNoteRequest'
+      responses:
+        '200':
+          description: Note updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        '404':
+          description: Note not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a note
+      description: Deletes a note
+      operationId: deleteNote
+      tags:
+        - Notes
+      parameters:
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Note deleted
+        '404':
+          description: Note not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /reminders:
+    get:
+      summary: Get active reminders
+      description: Returns all active reminders
+      operationId: getReminders
+      tags:
+        - Reminders
+      responses:
+        '200':
+          description: List of reminders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemindersResponse'
+    post:
+      summary: Create a reminder
+      description: Creates a new reminder
+      operationId: createReminder
+      tags:
+        - Reminders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReminderRequest'
+      responses:
+        '201':
+          description: Reminder created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+
+  /reminders/{reminderId}/dismiss:
+    post:
+      summary: Dismiss a reminder
+      description: Marks a reminder as dismissed (inactive)
+      operationId: dismissReminder
+      tags:
+        - Reminders
+      parameters:
+        - name: reminderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Reminder dismissed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+        '404':
+          description: Reminder not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /protected/{viewName}/verify:
+    post:
+      summary: Verify PIN for protected view
+      description: Verifies PIN to access a protected view
+      operationId: verifyPin
+      tags:
+        - Protected Views
+      parameters:
+        - name: viewName
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [budget, private_notes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyPinRequest'
+      responses:
+        '200':
+          description: PIN verification result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyPinResponse'
+
+  /settings:
+    get:
+      summary: Get system settings
+      description: Returns all configurable settings
+      operationId: getSettings
+      tags:
+        - System
+      responses:
+        '200':
+          description: System settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsResponse'
+    patch:
+      summary: Update settings
+      description: Updates one or more settings
+      operationId: updateSettings
+      tags:
+        - System
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSettingsRequest'
+      responses:
+        '200':
+          description: Settings updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsResponse'
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        timestamp:
+          type: string
+          format: date-time
+        services:
+          type: object
+          properties:
+            database:
+              type: string
+              enum: [ok, error]
+            google_calendar:
+              type: string
+              enum: [ok, error, not_configured]
+            weather_api:
+              type: string
+              enum: [ok, error]
+            temperature_sensor:
+              type: string
+              enum: [ok, error, not_connected]
+
+    TodayResponse:
+      type: object
+      required:
+        - events
+        - reminders
+        - fetched_at
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+          maxItems: 6
+        reminders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reminder'
+          maxItems: 6
+        temperature:
+          $ref: '#/components/schemas/TemperatureReading'
+        fetched_at:
+          type: string
+          format: date-time
+
+    WeekResponse:
+      type: object
+      required:
+        - days
+        - fetched_at
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayEvents'
+          minItems: 7
+          maxItems: 7
+        fetched_at:
+          type: string
+          format: date-time
+
+    DayEvents:
+      type: object
+      required:
+        - date
+        - events
+      properties:
+        date:
+          type: string
+          format: date
+        is_today:
+          type: boolean
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventSummary'
+          maxItems: 6
+
+    EventSummary:
+      type: object
+      required:
+        - id
+        - title
+        - start_time
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 100
+        start_time:
+          type: string
+          format: date-time
+        all_day:
+          type: boolean
+
+    MonthResponse:
+      type: object
+      required:
+        - year
+        - month
+        - days
+        - fetched_at
+      properties:
+        year:
+          type: integer
+        month:
+          type: integer
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonthDay'
+        fetched_at:
+          type: string
+          format: date-time
+
+    MonthDay:
+      type: object
+      required:
+        - day
+        - has_events
+      properties:
+        day:
+          type: integer
+          minimum: 1
+          maximum: 31
+        has_events:
+          type: boolean
+        event_count:
+          type: integer
+        is_today:
+          type: boolean
+
+    WeatherResponse:
+      type: object
+      required:
+        - current
+        - forecast
+        - fetched_at
+      properties:
+        current:
+          $ref: '#/components/schemas/CurrentWeather'
+        forecast:
+          type: array
+          items:
+            $ref: '#/components/schemas/ForecastDay'
+          minItems: 5
+          maxItems: 5
+        fetched_at:
+          type: string
+          format: date-time
+
+    CurrentWeather:
+      type: object
+      required:
+        - temperature
+        - condition
+      properties:
+        temperature:
+          type: number
+          format: float
+          description: Temperature in Celsius
+        condition:
+          type: string
+          description: Weather condition code
+        condition_text:
+          type: string
+          description: Human-readable condition
+        humidity:
+          type: integer
+          minimum: 0
+          maximum: 100
+        wind_speed:
+          type: number
+          format: float
+          description: Wind speed in km/h
+
+    ForecastDay:
+      type: object
+      required:
+        - date
+        - temp_max
+        - temp_min
+        - condition
+      properties:
+        date:
+          type: string
+          format: date
+        temp_max:
+          type: number
+          format: float
+        temp_min:
+          type: number
+          format: float
+        condition:
+          type: string
+        condition_text:
+          type: string
+
+    TemperatureResponse:
+      type: object
+      required:
+        - reading
+      properties:
+        reading:
+          $ref: '#/components/schemas/TemperatureReading'
+
+    TemperatureReading:
+      type: object
+      required:
+        - value_celsius
+        - recorded_at
+      properties:
+        value_celsius:
+          type: number
+          format: float
+        recorded_at:
+          type: string
+          format: date-time
+        sensor_id:
+          type: string
+
+    Event:
+      type: object
+      required:
+        - id
+        - title
+        - start_time
+        - end_time
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        all_day:
+          type: boolean
+        calendar_id:
+          type: string
+
+    Reminder:
+      type: object
+      required:
+        - id
+        - message
+        - due_at
+        - is_active
+      properties:
+        id:
+          type: string
+          format: uuid
+        message:
+          type: string
+          maxLength: 500
+        due_at:
+          type: string
+          format: date-time
+        is_active:
+          type: boolean
+
+    CreateReminderRequest:
+      type: object
+      required:
+        - message
+        - due_at
+      properties:
+        message:
+          type: string
+          maxLength: 500
+          minLength: 1
+        due_at:
+          type: string
+          format: date-time
+
+    Note:
+      type: object
+      required:
+        - id
+        - content
+        - color
+        - position
+      properties:
+        id:
+          type: string
+          format: uuid
+        content:
+          type: string
+          maxLength: 1000
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        position:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+
+    NotesResponse:
+      type: object
+      required:
+        - notes
+      properties:
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Note'
+
+    RemindersResponse:
+      type: object
+      required:
+        - reminders
+      properties:
+        reminders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reminder'
+
+    CreateNoteRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          maxLength: 1000
+          minLength: 1
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          default: '#FFEB3B'
+
+    UpdateNoteRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          maxLength: 1000
+          minLength: 1
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        position:
+          type: integer
+          minimum: 0
+
+    VerifyPinRequest:
+      type: object
+      required:
+        - pin
+      properties:
+        pin:
+          type: string
+          pattern: '^\d{4,6}$'
+          description: 4-6 digit PIN
+
+    VerifyPinResponse:
+      type: object
+      required:
+        - valid
+      properties:
+        valid:
+          type: boolean
+
+    SettingsResponse:
+      type: object
+      properties:
+        inactivity_timeout_seconds:
+          type: integer
+          default: 120
+        display_density:
+          type: string
+          enum: [compact, standard]
+          default: standard
+        brightness_ambient:
+          type: integer
+          minimum: 0
+          maximum: 255
+          default: 20
+        brightness_active:
+          type: integer
+          minimum: 0
+          maximum: 255
+          default: 180
+        location_lat:
+          type: number
+          format: float
+        location_lon:
+          type: number
+          format: float
+        night_mode_start:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        night_mode_end:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+
+    UpdateSettingsRequest:
+      type: object
+      properties:
+        inactivity_timeout_seconds:
+          type: integer
+          minimum: 30
+          maximum: 600
+        display_density:
+          type: string
+          enum: [compact, standard]
+        brightness_ambient:
+          type: integer
+          minimum: 0
+          maximum: 255
+        brightness_active:
+          type: integer
+          minimum: 0
+          maximum: 255
+        location_lat:
+          type: number
+          format: float
+          minimum: -90
+          maximum: 90
+        location_lon:
+          type: number
+          format: float
+          minimum: -180
+          maximum: 180
+        night_mode_start:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+        night_mode_end:
+          type: string
+          pattern: '^\d{2}:\d{2}$'
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+
+tags:
+  - name: Dashboard Views
+    description: Main dashboard view endpoints
+  - name: Notes
+    description: Note/memo management
+  - name: Reminders
+    description: Reminder management
+  - name: Sensors
+    description: Sensor data endpoints
+  - name: Protected Views
+    description: PIN-protected view access
+  - name: System
+    description: System health and configuration
