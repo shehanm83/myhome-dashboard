@@ -22,7 +22,9 @@ from src.services.api_client import APIClient
 from src.services.data_cache import DataCache
 from src.views.clock_view import ClockView
 from src.views.month_view import MonthView
+from src.views.notes_view import NotesView
 from src.views.today_view import TodayView
+from src.views.weather_view import WeatherView
 from src.views.week_view import WeekView
 
 logger = logging.getLogger(__name__)
@@ -85,10 +87,8 @@ class MainWindow(QMainWindow):
         self._navigation.register_view("today", TodayView, preload=True)
         self._navigation.register_view("week", WeekView, preload=True)
         self._navigation.register_view("month", MonthView, preload=True)
-
-        # Additional views registered when implemented:
-        # self._navigation.register_view("weather", WeatherView, preload=True)
-        # self._navigation.register_view("notes", NotesView, preload=True)
+        self._navigation.register_view("weather", WeatherView, preload=True)
+        self._navigation.register_view("notes", NotesView, preload=True)
 
         # Add callback to update nav bar on view changes
         self._navigation.add_view_change_callback(self._on_nav_view_changed)

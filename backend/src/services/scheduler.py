@@ -14,6 +14,7 @@ from typing import Callable, Optional
 from src.database import get_db_context
 from src.services.calendar_sync import CalendarSyncService, get_sync_interval_with_jitter
 from src.services.temperature import TemperatureService
+from src.services.weather_sync import WeatherSyncService
 
 logger = logging.getLogger(__name__)
 
@@ -222,6 +223,29 @@ def cleanup_temperature_task() -> None:
             logger.error(f"Temperature cleanup task failed: {e}")
 
 
+def sync_weather_task() -> None:
+    """Background task to sync weather data from Open-Meteo.
+
+    Fetches current weather and 5-day forecast every 30-60 minutes.
+    """
+    with get_db_context() as db:
+        service = WeatherSyncService(db)
+
+        try:
+            weather = service.sync_weather()
+            if weather:
+                logger.info(
+                    f"Weather sync: {weather.current_temp}°C, "
+                    f"{weather.current_condition}"
+                )
+            else:
+                logger.warning("Weather sync returned no data")
+        except Exception as e:
+            logger.error(f"Weather sync task failed: {e}")
+        finally:
+            service.close()
+
+
 def setup_default_tasks(scheduler: BackgroundScheduler) -> None:
     """Configure the scheduler with default tasks.
 
@@ -252,5 +276,13 @@ def setup_default_tasks(scheduler: BackgroundScheduler) -> None:
         interval_seconds=3600,
     )
     scheduler.add_task(cleanup_task)
+
+    # Weather sync: every 30 minutes
+    weather_task = SchedulerTask(
+        name="weather_sync",
+        func=sync_weather_task,
+        interval_seconds=1800,  # 30 minutes
+    )
+    scheduler.add_task(weather_task)
 
     logger.info("Default scheduler tasks configured")

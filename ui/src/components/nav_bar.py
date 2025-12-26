@@ -142,6 +142,7 @@ class NavigationBar(QWidget):
         ("week", "Week", "📆"),
         ("month", "Month", "🗓"),
         ("weather", "Weather", "🌤"),
+        ("notes", "Notes", "📝"),
     ]
 
     # Bar styling

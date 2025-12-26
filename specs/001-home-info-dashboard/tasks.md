@@ -214,20 +214,20 @@
 
 ### Backend Implementation for User Story 6
 
-- [ ] T081 [P] [US6] Create WeatherData model in backend/src/models/weather.py
-- [ ] T082 [US6] Create Weather Pydantic schemas in backend/src/schemas/weather.py
-- [ ] T083 [US6] Implement Open-Meteo API integration service in backend/src/services/weather_sync.py
-- [ ] T084 [US6] Add weather condition code mapping in backend/src/services/weather_sync.py
-- [ ] T085 [US6] Implement /api/weather endpoint in backend/src/api/routes/weather.py
-- [ ] T086 [US6] Add background scheduler for weather sync (30-60 min) in backend/src/services/scheduler.py
+- [X] T081 [P] [US6] Create WeatherData model in backend/src/models/weather.py
+- [X] T082 [US6] Create Weather Pydantic schemas in backend/src/schemas/weather.py
+- [X] T083 [US6] Implement Open-Meteo API integration service in backend/src/services/weather_sync.py
+- [X] T084 [US6] Add weather condition code mapping in backend/src/services/weather_sync.py
+- [X] T085 [US6] Implement /api/weather endpoint in backend/src/api/routes/weather.py
+- [X] T086 [US6] Add background scheduler for weather sync (30-60 min) in backend/src/services/scheduler.py
 
 ### UI Implementation for User Story 6
 
-- [ ] T087 [US6] Implement Weather View screen in ui/src/views/weather_view.py
-- [ ] T088 [US6] Create current weather display component in ui/src/components/current_weather.py
-- [ ] T089 [US6] Create 5-day forecast component in ui/src/components/forecast_display.py
-- [ ] T090 [US6] Add weather condition icons in ui/src/assets/weather_icons/
-- [ ] T091 [US6] Display temperature in Celsius with condition text in ui/src/views/weather_view.py
+- [X] T087 [US6] Implement Weather View screen in ui/src/views/weather_view.py
+- [X] T088 [US6] Create current weather display component in ui/src/components/current_weather.py
+- [X] T089 [US6] Create 5-day forecast component in ui/src/components/forecast_display.py
+- [X] T090 [US6] Add weather condition icons (emoji-based in components)
+- [X] T091 [US6] Display temperature in Celsius with condition text in ui/src/views/weather_view.py
 
 **Checkpoint**: Weather View displays current conditions and 5-day forecast
 
@@ -241,17 +241,17 @@
 
 ### Backend Implementation for User Story 7
 
-- [ ] T092 [P] [US7] Create Note model in backend/src/models/note.py
-- [ ] T093 [US7] Create Note Pydantic schemas in backend/src/schemas/note.py
-- [ ] T094 [US7] Implement /api/notes endpoints (GET, POST, PUT, DELETE) in backend/src/api/routes/notes.py
+- [X] T092 [P] [US7] Create Note model in backend/src/models/note.py
+- [X] T093 [US7] Create Note Pydantic schemas in backend/src/schemas/note.py
+- [X] T094 [US7] Implement /api/notes endpoints (GET, POST, PUT, DELETE) in backend/src/api/routes/notes.py
 
 ### UI Implementation for User Story 7
 
-- [ ] T095 [US7] Implement Notes View screen in ui/src/views/notes_view.py
-- [ ] T096 [US7] Create sticky-note component in ui/src/components/sticky_note.py
-- [ ] T097 [US7] Implement sticky-note grid layout in ui/src/views/notes_view.py
-- [ ] T098 [US7] Add note color support (hex color codes) in ui/src/components/sticky_note.py
-- [ ] T099 [US7] Add on-change refresh for notes data in ui/src/views/notes_view.py
+- [X] T095 [US7] Implement Notes View screen in ui/src/views/notes_view.py
+- [X] T096 [US7] Create sticky-note component in ui/src/components/sticky_note.py
+- [X] T097 [US7] Implement sticky-note grid layout in ui/src/views/notes_view.py
+- [X] T098 [US7] Add note color support (hex color codes) in ui/src/components/sticky_note.py
+- [X] T099 [US7] Add on-change refresh for notes data in ui/src/views/notes_view.py
 
 **Checkpoint**: Notes View displays notes in sticky-note layout
 
