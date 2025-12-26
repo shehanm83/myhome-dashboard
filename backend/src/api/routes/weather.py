@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from src.config import get_settings
 from src.database import get_db
 from src.schemas.weather import WeatherResponse
 from src.services.weather_sync import WeatherSyncService
@@ -39,7 +40,12 @@ async def get_weather_data(
     Raises:
         HTTPException: If weather data is unavailable.
     """
-    service = WeatherSyncService(db)
+    settings = get_settings()
+    service = WeatherSyncService(
+        db,
+        latitude=settings.weather.latitude,
+        longitude=settings.weather.longitude,
+    )
 
     # Get cached weather data
     weather_response = service.get_weather_response()

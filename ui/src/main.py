@@ -22,6 +22,7 @@ from src.controllers.inactivity import InactivityController
 from src.controllers.navigation import NavigationController
 from src.services.api_client import APIClient
 from src.services.data_cache import DataCache
+from src.theme import ThemeManager, ThemeMode
 from src.views.clock_view import ClockView
 from src.views.month_view import MonthView
 from src.views.notes_view import NotesView
@@ -64,10 +65,11 @@ class MainWindow(QMainWindow):
         """Configure the main window properties."""
         self.setWindowTitle("Home Dashboard")
 
-        # Set dark background
+        # Background is handled by BaseView gradient painting
+        # Set transparent background on main window
         self.setStyleSheet("""
             QMainWindow {
-                background-color: #1a1a2e;
+                background-color: transparent;
             }
         """)
 
@@ -275,6 +277,13 @@ def run_app() -> int:
 
     # Get settings
     settings = get_settings()
+
+    # Initialize theme from settings
+    theme_mode = ThemeMode.DARK
+    if settings.theme.mode.lower() == "light":
+        theme_mode = ThemeMode.LIGHT
+    ThemeManager.set_mode(theme_mode)
+    logger.info(f"Theme initialized: {theme_mode.value} mode")
 
     # Create application
     app = create_application()

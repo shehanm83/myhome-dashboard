@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="cloudGrad11" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#455A64"/>
+      <stop offset="100%" style="stop-color:#263238"/>
+    </linearGradient>
+    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#FFEB3B"/>
+      <stop offset="50%" style="stop-color:#FFC107"/>
+      <stop offset="100%" style="stop-color:#FF9800"/>
+    </linearGradient>
+    <filter id="shadow11">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.4"/>
+    </filter>
+    <filter id="boltGlow">
+      <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <!-- Dark storm cloud -->
+  <g filter="url(#shadow11)">
+    <ellipse cx="32" cy="18" rx="20" ry="13" fill="url(#cloudGrad11)"/>
+    <ellipse cx="14" cy="12" rx="12" ry="10" fill="url(#cloudGrad11)"/>
+    <ellipse cx="48" cy="14" rx="11" ry="9" fill="url(#cloudGrad11)"/>
+    <ellipse cx="30" cy="8" rx="10" ry="7" fill="url(#cloudGrad11)"/>
+  </g>
+  <!-- Lightning bolt -->
+  <g filter="url(#boltGlow)">
+    <polygon points="36,26 28,40 34,40 26,58 38,42 32,42" fill="url(#boltGrad)" stroke="#FF9800" stroke-width="1"/>
+  </g>
+  <!-- Rain drops -->
+  <g fill="#29B6F6" opacity="0.7">
+    <ellipse cx="14" cy="42" rx="1.5" ry="4"/>
+    <ellipse cx="50" cy="40" rx="1.5" ry="4"/>
+    <ellipse cx="18" cy="54" rx="1.5" ry="4"/>
+    <ellipse cx="46" cy="52" rx="1.5" ry="4"/>
+  </g>
+</svg>

@@ -1,16 +1,15 @@
-"""Monthly calendar grid component.
+"""Monthly calendar grid component with glassmorphism styling.
 
 Displays a month calendar with event indicator dots
-for days that have events.
+for days that have events, with theme-aware styling.
 """
 
 import logging
 from typing import Any, Dict, List, Optional
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PySide6.QtWidgets import (
-    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -19,23 +18,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src.theme import ThemeManager
+
 logger = logging.getLogger(__name__)
 
 
-class DayCell(QFrame):
-    """Single day cell in the month grid.
+class DayCell(QWidget):
+    """Single day cell in the month grid with glassmorphism styling.
 
     Displays day number and event indicator dot.
     """
-
-    # Style constants
-    CELL_BG = "#1a1a2e"
-    CELL_TEXT = "#eaeaea"
-    TODAY_BG = "#4a90d9"
-    TODAY_TEXT = "#ffffff"
-    OTHER_MONTH_TEXT = "#4a4a6a"
-    EVENT_DOT_COLOR = "#7cb342"  # Green dot for events
-    MULTI_EVENT_DOT = "#ffa726"  # Orange for multiple events
 
     clicked = Signal(str)  # Date string
 
@@ -61,6 +53,7 @@ class DayCell(QFrame):
             parent: Parent widget.
         """
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._date = date
         self._day_of_month = day_of_month
         self._is_today = is_today
@@ -69,27 +62,11 @@ class DayCell(QFrame):
         self._event_count = event_count
 
         self._setup_ui()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the day cell UI."""
-        self.setFrameStyle(QFrame.Shape.StyledPanel)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-
-        # Determine colors based on state
-        if self._is_today:
-            bg_color = self.TODAY_BG
-            text_color = self.TODAY_TEXT
-        else:
-            bg_color = self.CELL_BG
-            text_color = self.CELL_TEXT if self._is_current_month else self.OTHER_MONTH_TEXT
-
-        self.setStyleSheet(f"""
-            QFrame {{
-                background-color: {bg_color};
-                border: 1px solid #2a2a4a;
-                border-radius: 4px;
-            }}
-        """)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -97,12 +74,10 @@ class DayCell(QFrame):
 
         # Day number
         self._day_label = QLabel(str(self._day_of_month))
-        day_font = QFont()
-        day_font.setPointSize(14)
+        day_font = QFont("Segoe UI", 14)
         day_font.setBold(self._is_today)
         self._day_label.setFont(day_font)
         self._day_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._day_label.setStyleSheet(f"color: {text_color}; background: transparent;")
         layout.addWidget(self._day_label)
 
         # Event indicator dots
@@ -115,12 +90,34 @@ class DayCell(QFrame):
             spacer.setFixedHeight(12)
             layout.addWidget(spacer)
 
+        self._apply_theme()
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._apply_theme()
+        self.update()
+
+    def _apply_theme(self) -> None:
+        """Apply current theme colors."""
+        theme = ThemeManager.get_theme()
+
+        # Determine text color based on state
+        if self._is_today:
+            text_color = theme.text_inverse
+        elif self._is_current_month:
+            text_color = theme.text_primary
+        else:
+            text_color = theme.text_muted
+
+        self._day_label.setStyleSheet(f"color: {text_color}; background: transparent;")
+
     def _create_event_dots(self) -> QWidget:
         """Create event indicator dots.
 
         Returns:
             Widget containing event dots.
         """
+        theme = ThemeManager.get_theme()
         dots_widget = QWidget()
         dots_layout = QHBoxLayout(dots_widget)
         dots_layout.setContentsMargins(0, 0, 0, 0)
@@ -132,16 +129,45 @@ class DayCell(QFrame):
 
         for i in range(num_dots):
             dot = QLabel("\u2022")  # Bullet character
-            dot_font = QFont()
-            dot_font.setPointSize(12)
+            dot_font = QFont("Segoe UI", 12)
             dot.setFont(dot_font)
 
-            # Use different color for 3+ events
-            dot_color = self.MULTI_EVENT_DOT if self._event_count >= 3 else self.EVENT_DOT_COLOR
+            # Use accent color for events, different shade for many
+            dot_color = theme.accent_warning if self._event_count >= 3 else theme.accent_success
             dot.setStyleSheet(f"color: {dot_color}; background: transparent;")
             dots_layout.addWidget(dot)
 
         return dots_widget
+
+    def paintEvent(self, event) -> None:
+        """Paint the glassmorphism background."""
+        theme = ThemeManager.get_theme()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Create rounded rectangle path
+        path = QPainterPath()
+        path.addRoundedRect(0, 0, self.width(), self.height(), 8, 8)
+
+        # Fill with glass color
+        bg_color = QColor(theme.glass.background_color)
+        if self._is_today:
+            # Today gets accent color background
+            bg_color = ThemeManager.get_qcolor(theme.accent_primary)
+            bg_color.setAlpha(200)
+        else:
+            bg_color.setAlpha(max(50, theme.glass.background_opacity - 50))
+
+        painter.fillPath(path, bg_color)
+
+        # Border
+        border_color = ThemeManager.get_qcolor(theme.glass.border_color)
+        if self._is_today:
+            border_color = ThemeManager.get_qcolor(theme.accent_primary)
+        painter.setPen(border_color)
+        painter.drawPath(path)
+
+        painter.end()
 
     def mousePressEvent(self, event) -> None:
         """Handle mouse press event."""
@@ -155,7 +181,7 @@ class DayCell(QFrame):
 
 
 class MonthGrid(QWidget):
-    """Monthly calendar grid widget.
+    """Monthly calendar grid widget with glassmorphism styling.
 
     Displays a month calendar with weekday headers
     and event indicator dots.
@@ -179,13 +205,16 @@ class MonthGrid(QWidget):
             parent: Parent widget.
         """
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._day_cells: List[DayCell] = []
+        self._header_labels: List[QLabel] = []
 
         self._setup_ui()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the month grid UI."""
-        self.setStyleSheet("background-color: #1a1a2e;")
+        theme = ThemeManager.get_theme()
 
         self._grid_layout = QGridLayout(self)
         self._grid_layout.setContentsMargins(0, 0, 0, 0)
@@ -194,23 +223,33 @@ class MonthGrid(QWidget):
         # Create weekday headers
         for col, day_name in enumerate(self.WEEKDAYS):
             header = QLabel(day_name)
-            header_font = QFont()
-            header_font.setPointSize(10)
+            header_font = QFont("Segoe UI", 11)
             header_font.setBold(True)
             header.setFont(header_font)
             header.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-            # Highlight weekend days
-            if col >= 5:  # Saturday and Sunday
-                header.setStyleSheet("color: #8a8aaa; background: transparent;")
-            else:
-                header.setStyleSheet("color: #6a6a8a; background: transparent;")
-
+            self._header_labels.append(header)
             self._grid_layout.addWidget(header, 0, col)
+
+        self._apply_header_theme()
 
         # Set column stretches for equal width
         for col in range(7):
             self._grid_layout.setColumnStretch(col, 1)
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._apply_header_theme()
+
+    def _apply_header_theme(self) -> None:
+        """Apply theme to weekday headers."""
+        theme = ThemeManager.get_theme()
+
+        for col, header in enumerate(self._header_labels):
+            # Highlight weekend days
+            if col >= 5:  # Saturday and Sunday
+                header.setStyleSheet(f"color: {theme.accent_primary}; background: transparent;")
+            else:
+                header.setStyleSheet(f"color: {theme.text_secondary}; background: transparent;")
 
     def set_month_data(self, weeks: List[Dict[str, Any]]) -> None:
         """Set the month data to display.

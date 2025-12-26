@@ -1,64 +1,28 @@
-"""5-day weather forecast display component.
+"""5-day weather forecast display component with glassmorphism styling.
 
 Shows a horizontal list of daily weather forecasts with
-temperature range and condition icons.
+temperature range and weather icons using theme-aware styling.
 """
 
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PySide6.QtWidgets import (
-    QFrame,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QVBoxLayout,
     QWidget,
 )
 
-
-# Weather condition to emoji mapping (same as current_weather.py)
-CONDITION_EMOJIS = {
-    "clear": "☀️",
-    "mainly_clear": "🌤️",
-    "partly_cloudy": "⛅",
-    "overcast": "☁️",
-    "fog": "🌫️",
-    "depositing_rime_fog": "🌫️",
-    "drizzle_light": "🌦️",
-    "drizzle_moderate": "🌧️",
-    "drizzle_dense": "🌧️",
-    "freezing_drizzle_light": "🌨️",
-    "freezing_drizzle_dense": "🌨️",
-    "rain_slight": "🌧️",
-    "rain_moderate": "🌧️",
-    "rain_heavy": "🌧️",
-    "freezing_rain_light": "🌨️",
-    "freezing_rain_heavy": "🌨️",
-    "snow_slight": "🌨️",
-    "snow_moderate": "❄️",
-    "snow_heavy": "❄️",
-    "snow_grains": "❄️",
-    "rain_showers_slight": "🌦️",
-    "rain_showers_moderate": "🌧️",
-    "rain_showers_violent": "⛈️",
-    "snow_showers_slight": "🌨️",
-    "snow_showers_heavy": "❄️",
-    "thunderstorm": "⛈️",
-    "thunderstorm_hail_slight": "⛈️",
-    "thunderstorm_hail_heavy": "⛈️",
-    "unknown": "❓",
-}
+from src.components.weather_icon import WeatherIcon
+from src.theme import ThemeManager
 
 
-class ForecastDayCard(QFrame):
-    """Widget displaying a single day's forecast."""
-
-    BACKGROUND_COLOR = "#2a2a4a"
-    TEXT_COLOR = "#eaeaea"
-    ACCENT_COLOR = "#4a90d9"
-    SECONDARY_COLOR = "#8a8aaa"
+class ForecastDayCard(QWidget):
+    """Widget displaying a single day's forecast with glassmorphism styling."""
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         """Initialize the forecast day card.
@@ -67,51 +31,79 @@ class ForecastDayCard(QFrame):
             parent: Parent widget.
         """
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._setup_ui()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the widget UI."""
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet(f"""
-            QFrame {{
-                background-color: {self.BACKGROUND_COLOR};
-                border-radius: 8px;
-                padding: 8px;
-            }}
-        """)
-        self.setMinimumWidth(80)
+        self.setMinimumWidth(90)
+
+        theme = ThemeManager.get_theme()
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(4)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(8)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         # Day name
         self._day_label = QLabel("--")
         day_font = QFont()
-        day_font.setPointSize(11)
+        day_font.setPointSize(12)
         day_font.setBold(True)
         self._day_label.setFont(day_font)
-        self._day_label.setStyleSheet(f"color: {self.TEXT_COLOR};")
+        self._day_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
         self._day_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._day_label)
 
-        # Weather icon
-        self._icon_label = QLabel("☀️")
-        icon_font = QFont()
-        icon_font.setPointSize(24)
-        self._icon_label.setFont(icon_font)
-        self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self._icon_label)
+        # Weather icon (SVG)
+        self._weather_icon = WeatherIcon(condition="unknown", size=40)
+        layout.addWidget(self._weather_icon, alignment=Qt.AlignmentFlag.AlignCenter)
 
         # Temperature range
         self._temp_label = QLabel("--° / --°")
         temp_font = QFont()
-        temp_font.setPointSize(10)
+        temp_font.setPointSize(11)
         self._temp_label.setFont(temp_font)
-        self._temp_label.setStyleSheet(f"color: {self.SECONDARY_COLOR};")
+        self._temp_label.setStyleSheet(
+            f"color: {theme.text_secondary}; background: transparent;"
+        )
         self._temp_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._temp_label)
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._day_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        self._temp_label.setStyleSheet(
+            f"color: {theme.text_secondary}; background: transparent;"
+        )
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        """Paint the glassmorphism background."""
+        theme = ThemeManager.get_theme()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Create rounded rectangle path
+        path = QPainterPath()
+        path.addRoundedRect(0, 0, self.width(), self.height(), 12, 12)
+
+        # Fill with slightly more transparent glass
+        bg_color = QColor(theme.glass.background_color)
+        bg_color.setAlpha(max(40, theme.glass.background_opacity - 80))
+        painter.fillPath(path, bg_color)
+
+        # Subtle border
+        border_color = ThemeManager.get_qcolor(theme.glass.border_color)
+        painter.setPen(border_color)
+        painter.drawPath(path)
+
+        painter.end()
 
     def set_forecast(self, forecast: Dict[str, Any]) -> None:
         """Set the forecast data.
@@ -133,8 +125,7 @@ class ForecastDayCard(QFrame):
 
         # Weather icon
         condition = forecast.get("condition", "unknown")
-        emoji = CONDITION_EMOJIS.get(condition, "❓")
-        self._icon_label.setText(emoji)
+        self._weather_icon.set_condition(condition)
 
         # Temperature range
         temp_max = forecast.get("temp_max")
@@ -146,15 +137,11 @@ class ForecastDayCard(QFrame):
             self._temp_label.setText("--° / --°")
 
 
-class ForecastDisplay(QFrame):
-    """Widget displaying 5-day weather forecast.
+class ForecastDisplay(QWidget):
+    """Widget displaying 5-day weather forecast with glassmorphism styling.
 
     Shows a horizontal row of forecast cards, one for each day.
     """
-
-    BACKGROUND_COLOR = "#1e1e3a"
-    TEXT_COLOR = "#eaeaea"
-    ACCENT_COLOR = "#4a90d9"
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         """Initialize the forecast display.
@@ -163,23 +150,26 @@ class ForecastDisplay(QFrame):
             parent: Parent widget.
         """
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._compact = False
         self._day_cards: List[ForecastDayCard] = []
         self._setup_ui()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the widget UI."""
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet(f"""
-            QFrame {{
-                background-color: {self.BACKGROUND_COLOR};
-                border-radius: 12px;
-                padding: 12px;
-            }}
-        """)
+        # Add subtle drop shadow
+        shadow = QGraphicsDropShadowEffect(self)
+        shadow.setBlurRadius(20)
+        shadow.setXOffset(0)
+        shadow.setYOffset(4)
+        shadow.setColor(QColor(0, 0, 0, 30))
+        self.setGraphicsEffect(shadow)
+
+        theme = ThemeManager.get_theme()
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(12)
 
         # Title
@@ -188,7 +178,9 @@ class ForecastDisplay(QFrame):
         title_font.setPointSize(14)
         title_font.setBold(True)
         self._title_label.setFont(title_font)
-        self._title_label.setStyleSheet(f"color: {self.ACCENT_COLOR};")
+        self._title_label.setStyleSheet(
+            f"color: {theme.accent_primary}; background: transparent;"
+        )
         layout.addWidget(self._title_label)
 
         # Forecast cards row
@@ -202,6 +194,38 @@ class ForecastDisplay(QFrame):
             cards_layout.addWidget(card)
 
         layout.addLayout(cards_layout)
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._title_label.setStyleSheet(
+            f"color: {theme.accent_primary}; background: transparent;"
+        )
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        """Paint the glassmorphism background."""
+        theme = ThemeManager.get_theme()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Create rounded rectangle path
+        path = QPainterPath()
+        path.addRoundedRect(
+            0, 0, self.width(), self.height(),
+            theme.glass.corner_radius, theme.glass.corner_radius
+        )
+
+        # Fill with semi-transparent glass color
+        bg_color = QColor(theme.glass.background_color)
+        bg_color.setAlpha(theme.glass.background_opacity)
+        painter.fillPath(path, bg_color)
+
+        # Subtle border
+        border_color = ThemeManager.get_qcolor(theme.glass.border_color)
+        painter.setPen(border_color)
+        painter.drawPath(path)
+
+        painter.end()
 
     def set_forecast(self, forecast_list: List[Dict[str, Any]]) -> None:
         """Set the forecast data.

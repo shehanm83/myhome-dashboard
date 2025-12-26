@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from src.components.month_grid import MonthGrid
 from src.services.api_client import APIClient
+from src.theme import ThemeManager
 from src.views.base_view import BaseView
 
 logger = logging.getLogger(__name__)
@@ -77,34 +78,43 @@ class MonthView(BaseView):
 
         self._setup_ui()
         self._setup_refresh_timer()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the Month View UI."""
+        theme = ThemeManager.get_theme()
+
         # Header with title and month/year
         header_layout = QHBoxLayout()
         header_layout.setSpacing(12)
 
-        title_label = QLabel("Monthly Calendar")
+        self._title_label = QLabel("Monthly Calendar")
         title_font = QFont()
         title_font.setPointSize(24)
         title_font.setBold(True)
-        title_label.setFont(title_font)
-        title_label.setStyleSheet(f"color: {self.TEXT_COLOR};")
-        header_layout.addWidget(title_label)
+        self._title_label.setFont(title_font)
+        self._title_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        header_layout.addWidget(self._title_label)
 
         # Month/Year label
         self._month_year_label = QLabel()
         month_font = QFont()
         month_font.setPointSize(16)
         self._month_year_label.setFont(month_font)
-        self._month_year_label.setStyleSheet("color: #6a6a8a;")
+        self._month_year_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
         header_layout.addWidget(self._month_year_label)
 
         header_layout.addStretch()
 
         # Stale data indicator
         self._stale_indicator = QLabel()
-        self._stale_indicator.setStyleSheet("color: #c0a050; font-style: italic;")
+        self._stale_indicator.setStyleSheet(
+            f"color: {theme.accent_warning}; font-style: italic; background: transparent;"
+        )
         stale_font = QFont()
         stale_font.setPointSize(10)
         self._stale_indicator.setFont(stale_font)
@@ -113,7 +123,9 @@ class MonthView(BaseView):
 
         # Last updated time
         self._last_updated_label = QLabel()
-        self._last_updated_label.setStyleSheet("color: #6a6a8a;")
+        self._last_updated_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
         updated_font = QFont()
         updated_font.setPointSize(10)
         self._last_updated_label.setFont(updated_font)
@@ -140,6 +152,21 @@ class MonthView(BaseView):
         self._stale_check_timer = QTimer(self)
         self._stale_check_timer.setInterval(60000)
         self._stale_check_timer.timeout.connect(self._check_staleness)
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._title_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        self._month_year_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
+        self._stale_indicator.setStyleSheet(
+            f"color: {theme.accent_warning}; font-style: italic; background: transparent;"
+        )
+        self._last_updated_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
 
     def on_activated(self) -> None:
         """Handle view activation."""

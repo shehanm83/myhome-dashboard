@@ -1,6 +1,6 @@
 """Modern clock widget component.
 
-Provides a clean, modern clock widget with light theme aesthetic.
+Provides a clean, modern clock widget with theme support.
 Inspired by modern smart home dashboard designs.
 """
 
@@ -8,64 +8,25 @@ from datetime import datetime
 from typing import Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
-from PySide6.QtWidgets import QGraphicsDropShadowEffect, QLabel, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-
-class GlassCard(QWidget):
-    """A frosted glass style card container."""
-
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
-        super().__init__(parent)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self._setup_shadow()
-
-    def _setup_shadow(self) -> None:
-        """Add subtle drop shadow."""
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(30)
-        shadow.setXOffset(0)
-        shadow.setYOffset(4)
-        shadow.setColor(QColor(0, 0, 0, 40))
-        self.setGraphicsEffect(shadow)
-
-    def paintEvent(self, event) -> None:
-        """Paint the frosted glass background."""
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        # Create rounded rectangle path
-        path = QPainterPath()
-        path.addRoundedRect(0, 0, self.width(), self.height(), 24, 24)
-
-        # Fill with semi-transparent white (glass effect)
-        painter.fillPath(path, QColor(255, 255, 255, 220))
-
-        # Subtle border
-        painter.setPen(QColor(255, 255, 255, 180))
-        painter.drawPath(path)
-
-        painter.end()
+from src.components.glass_card import GlassCard
+from src.theme import ThemeManager
 
 
 class ClockWidget(QWidget):
     """Modern clock display widget with clean, minimal design.
 
     Features a large digital time display with date,
-    using a light theme with glassmorphism effects.
+    using theme-aware colors with glassmorphism effects.
     """
-
-    # Modern color palette
-    BACKGROUND_START = "#e8eaed"
-    BACKGROUND_END = "#f8f9fa"
-    TEXT_PRIMARY = "#202124"
-    TEXT_SECONDARY = "#5f6368"
-    ACCENT_COLOR = "#1a73e8"
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         """Initialize the clock widget."""
         super().__init__(parent)
         self._setup_ui()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the widget UI structure."""
@@ -76,11 +37,13 @@ class ClockWidget(QWidget):
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         # Glass card container
-        self._card = GlassCard()
-        card_layout = QVBoxLayout(self._card)
-        card_layout.setContentsMargins(48, 40, 48, 40)
+        self._card = GlassCard(corner_radius=24, padding=48)
+        card_layout = QVBoxLayout(self._card.content_widget)
+        card_layout.setContentsMargins(0, 0, 0, 0)
         card_layout.setSpacing(8)
         card_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        theme = ThemeManager.get_theme()
 
         # Greeting/Date label (smaller, above time)
         self._date_label = QLabel()
@@ -88,7 +51,9 @@ class ClockWidget(QWidget):
         date_font = QFont("SF Pro Display", 20)
         date_font.setWeight(QFont.Weight.Normal)
         self._date_label.setFont(date_font)
-        self._date_label.setStyleSheet(f"color: {self.TEXT_SECONDARY}; background: transparent;")
+        self._date_label.setStyleSheet(
+            f"color: {theme.text_secondary}; background: transparent;"
+        )
         card_layout.addWidget(self._date_label)
 
         # Large time display
@@ -97,7 +62,9 @@ class ClockWidget(QWidget):
         time_font = QFont("SF Pro Display", 96)
         time_font.setWeight(QFont.Weight.Bold)
         self._time_label.setFont(time_font)
-        self._time_label.setStyleSheet(f"color: {self.TEXT_PRIMARY}; background: transparent;")
+        self._time_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
         card_layout.addWidget(self._time_label)
 
         # Day of week label (accent color)
@@ -106,22 +73,37 @@ class ClockWidget(QWidget):
         day_font = QFont("SF Pro Display", 18)
         day_font.setWeight(QFont.Weight.Medium)
         self._day_label.setFont(day_font)
-        self._day_label.setStyleSheet(f"color: {self.ACCENT_COLOR}; background: transparent;")
+        self._day_label.setStyleSheet(
+            f"color: {theme.accent_primary}; background: transparent;"
+        )
         card_layout.addWidget(self._day_label)
 
         self._card.setMinimumSize(450, 280)
         layout.addWidget(self._card, alignment=Qt.AlignmentFlag.AlignCenter)
 
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._date_label.setStyleSheet(
+            f"color: {theme.text_secondary}; background: transparent;"
+        )
+        self._time_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        self._day_label.setStyleSheet(
+            f"color: {theme.accent_primary}; background: transparent;"
+        )
+        self.update()
+
     def paintEvent(self, event) -> None:
         """Paint the gradient background."""
+        theme = ThemeManager.get_theme()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         # Soft gradient background
-        from PySide6.QtGui import QLinearGradient
         gradient = QLinearGradient(0, 0, self.width(), self.height())
-        gradient.setColorAt(0, QColor(self.BACKGROUND_START))
-        gradient.setColorAt(1, QColor(self.BACKGROUND_END))
+        gradient.setColorAt(0, QColor(theme.background_primary))
+        gradient.setColorAt(1, QColor(theme.background_secondary))
         painter.fillRect(self.rect(), gradient)
 
         painter.end()

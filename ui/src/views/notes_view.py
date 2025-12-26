@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from src.components.sticky_note import StickyNote
 from src.services.api_client import APIClient
+from src.theme import ThemeManager
 from src.views.base_view import BaseView
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ class NotesView(BaseView):
     - Grid layout for multiple notes
     - Automatic data refresh on activation
     - Click handling for notes
+    - Theme-aware styling
 
     Signals:
         data_refreshed: Emitted when data is refreshed.
@@ -74,26 +76,33 @@ class NotesView(BaseView):
 
         self._setup_ui()
         self._setup_refresh_timer()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the Notes View UI."""
+        theme = ThemeManager.get_theme()
+
         # Header with title and info
         header_layout = QHBoxLayout()
         header_layout.setSpacing(12)
 
-        title_label = QLabel("Notes")
+        self._title_label = QLabel("Notes")
         title_font = QFont()
         title_font.setPointSize(24)
         title_font.setBold(True)
-        title_label.setFont(title_font)
-        title_label.setStyleSheet(f"color: {self.TEXT_COLOR};")
-        header_layout.addWidget(title_label)
+        self._title_label.setFont(title_font)
+        self._title_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        header_layout.addWidget(self._title_label)
 
         header_layout.addStretch()
 
         # Note count
         self._count_label = QLabel("0 notes")
-        self._count_label.setStyleSheet("color: #6a6a8a;")
+        self._count_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
         count_font = QFont()
         count_font.setPointSize(12)
         self._count_label.setFont(count_font)
@@ -101,7 +110,9 @@ class NotesView(BaseView):
 
         # Last updated time
         self._last_updated_label = QLabel()
-        self._last_updated_label.setStyleSheet("color: #6a6a8a;")
+        self._last_updated_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
         updated_font = QFont()
         updated_font.setPointSize(10)
         self._last_updated_label.setFont(updated_font)
@@ -116,25 +127,8 @@ class NotesView(BaseView):
         # Scroll area for notes grid
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
-        scroll_area.setStyleSheet("""
-            QScrollArea {
-                border: none;
-                background-color: transparent;
-            }
-            QScrollBar:vertical {
-                background-color: #2a2a4a;
-                width: 8px;
-                border-radius: 4px;
-            }
-            QScrollBar::handle:vertical {
-                background-color: #4a4a6a;
-                border-radius: 4px;
-                min-height: 20px;
-            }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-                height: 0px;
-            }
-        """)
+        self._scroll_area = scroll_area
+        self._apply_scroll_style()
 
         # Container for the notes grid
         self._notes_container = QWidget()
@@ -148,13 +142,62 @@ class NotesView(BaseView):
 
         # Empty state label
         self._empty_label = QLabel("No notes yet")
-        self._empty_label.setStyleSheet("color: #6a6a8a;")
+        self._empty_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
         empty_font = QFont()
         empty_font.setPointSize(14)
         empty_font.setItalic(True)
         self._empty_label.setFont(empty_font)
         self._empty_label.hide()
         self.content_layout.addWidget(self._empty_label)
+
+    def _apply_scroll_style(self) -> None:
+        """Apply theme-aware scroll area styling."""
+        theme = ThemeManager.get_theme()
+
+        if ThemeManager.is_dark():
+            scrollbar_bg = "rgba(42, 42, 74, 0.5)"
+            scrollbar_handle = "rgba(74, 74, 106, 0.8)"
+        else:
+            scrollbar_bg = "rgba(200, 200, 220, 0.5)"
+            scrollbar_handle = "rgba(150, 150, 180, 0.8)"
+
+        self._scroll_area.setStyleSheet(f"""
+            QScrollArea {{
+                border: none;
+                background-color: transparent;
+            }}
+            QScrollBar:vertical {{
+                background-color: {scrollbar_bg};
+                width: 8px;
+                border-radius: 4px;
+            }}
+            QScrollBar::handle:vertical {{
+                background-color: {scrollbar_handle};
+                border-radius: 4px;
+                min-height: 20px;
+            }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
+                height: 0px;
+            }}
+        """)
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._title_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        self._count_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
+        self._last_updated_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
+        self._empty_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
+        self._apply_scroll_style()
 
     def _setup_refresh_timer(self) -> None:
         """Set up the periodic refresh timer."""

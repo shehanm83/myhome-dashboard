@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="cloudGrad8" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#78909C"/>
+      <stop offset="100%" style="stop-color:#546E7A"/>
+    </linearGradient>
+    <linearGradient id="iceGrad8" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#E1F5FE"/>
+      <stop offset="100%" style="stop-color:#81D4FA"/>
+    </linearGradient>
+    <filter id="shadow8">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <!-- Cloud -->
+  <g filter="url(#shadow8)">
+    <ellipse cx="32" cy="20" rx="18" ry="12" fill="url(#cloudGrad8)"/>
+    <ellipse cx="18" cy="14" rx="12" ry="10" fill="url(#cloudGrad8)"/>
+    <ellipse cx="44" cy="16" rx="10" ry="8" fill="url(#cloudGrad8)"/>
+  </g>
+  <!-- Ice/sleet drops -->
+  <g fill="url(#iceGrad8)">
+    <polygon points="18,36 20,44 16,44" />
+    <polygon points="28,40 30,48 26,48" />
+    <polygon points="38,38 40,46 36,46" />
+    <polygon points="48,34 50,42 46,42" />
+    <polygon points="23,50 25,58 21,58" />
+    <polygon points="33,52 35,60 31,60" />
+    <polygon points="43,48 45,56 41,56" />
+  </g>
+</svg>

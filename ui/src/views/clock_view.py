@@ -1,4 +1,4 @@
-"""Full-screen clock view with modern light theme.
+"""Full-screen clock view with glassmorphism theme.
 
 Default boot view showing digital clock with date,
 using a clean, minimal design aesthetic.
@@ -12,6 +12,7 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QWidget
 
 from src.components.clock_widget import ClockWidget
+from src.theme import ThemeManager
 from src.views.base_view import BaseView
 
 logger = logging.getLogger(__name__)
@@ -21,12 +22,12 @@ class ClockView(BaseView):
     """Full-screen clock display view with modern design.
 
     Shows a large digital clock with date in a clean,
-    light-themed interface with glassmorphism effects.
+    themed interface with glassmorphism effects.
 
     Features:
         - 1-second update interval for accurate time display
         - Touch anywhere to navigate to the weekly calendar
-        - Modern light theme with subtle gradients
+        - Theme-aware styling (light/dark modes)
         - Resource-efficient (timer pauses when view inactive)
         - No navigation bar (full-screen clock display)
     """
@@ -37,11 +38,11 @@ class ClockView(BaseView):
     # Navigation target when tapped
     TAP_NAVIGATION_TARGET = "week"
 
-    # Override base colors for light theme
-    BACKGROUND_COLOR = "#f0f2f5"
-
     # Clock view doesn't show nav bar for maximum clock visibility
     SHOW_NAV_BAR = False
+
+    # Let clock widget handle its own background
+    PAINT_GRADIENT_BACKGROUND = False
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         """Initialize the clock view."""
@@ -52,10 +53,12 @@ class ClockView(BaseView):
         self._setup_timer()
 
     def _setup_base_style(self) -> None:
-        """Override base style for light theme."""
+        """Override base style - let ClockWidget handle its own styling."""
+        theme = ThemeManager.get_theme()
         self.setStyleSheet(f"""
             QWidget {{
-                background-color: {self.BACKGROUND_COLOR};
+                background-color: transparent;
+                color: {theme.text_primary};
             }}
         """)
 

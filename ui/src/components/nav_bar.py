@@ -1,4 +1,4 @@
-"""Navigation bar component.
+"""Navigation bar component with glassmorphism styling.
 
 Fixed bottom navigation bar for screen switching.
 Touch-friendly buttons for quick access to different views.
@@ -7,20 +7,23 @@ Touch-friendly buttons for quick access to different views.
 import logging
 from typing import Dict, List, Optional
 
-from PySide6.QtCore import Signal
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PySide6.QtWidgets import (
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QPushButton,
     QSizePolicy,
     QWidget,
 )
 
+from src.theme import ThemeManager
+
 logger = logging.getLogger(__name__)
 
 
 class NavButton(QPushButton):
-    """Touch-friendly navigation button.
+    """Touch-friendly navigation button with glass styling.
 
     Large touch target with icon and optional label.
     """
@@ -49,6 +52,9 @@ class NavButton(QPushButton):
 
         self._setup_ui()
 
+        # Register for theme changes
+        ThemeManager.on_theme_changed(self._on_theme_changed)
+
     def _setup_ui(self) -> None:
         """Set up button UI."""
         # Set button text
@@ -72,39 +78,63 @@ class NavButton(QPushButton):
         # Apply default style
         self._apply_style()
 
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._apply_style()
+
     def _apply_style(self) -> None:
-        """Apply button styling based on active state."""
+        """Apply button styling based on active state and theme."""
+        theme = ThemeManager.get_theme()
+
         if self._is_active:
-            self.setStyleSheet("""
-                QPushButton {
-                    background-color: #4a90d9;
-                    color: white;
+            self.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {theme.accent_primary};
+                    color: {theme.text_inverse};
                     border: none;
-                    border-radius: 8px;
+                    border-radius: 12px;
                     padding: 8px 12px;
                     font-weight: bold;
-                }
-                QPushButton:pressed {
-                    background-color: #3a7bc8;
-                }
+                }}
+                QPushButton:pressed {{
+                    background-color: {theme.accent_secondary};
+                }}
             """)
         else:
-            self.setStyleSheet("""
-                QPushButton {
-                    background-color: rgba(255, 255, 255, 0.1);
-                    color: #b0b0b0;
-                    border: none;
-                    border-radius: 8px;
-                    padding: 8px 12px;
-                }
-                QPushButton:hover {
-                    background-color: rgba(255, 255, 255, 0.15);
-                    color: #e0e0e0;
-                }
-                QPushButton:pressed {
-                    background-color: rgba(255, 255, 255, 0.2);
-                }
-            """)
+            if ThemeManager.is_dark():
+                self.setStyleSheet(f"""
+                    QPushButton {{
+                        background-color: rgba(255, 255, 255, 0.08);
+                        color: {theme.text_secondary};
+                        border: 1px solid rgba(255, 255, 255, 0.1);
+                        border-radius: 12px;
+                        padding: 8px 12px;
+                    }}
+                    QPushButton:hover {{
+                        background-color: rgba(255, 255, 255, 0.12);
+                        color: {theme.text_primary};
+                    }}
+                    QPushButton:pressed {{
+                        background-color: rgba(255, 255, 255, 0.18);
+                    }}
+                """)
+            else:
+                self.setStyleSheet(f"""
+                    QPushButton {{
+                        background-color: rgba(0, 0, 0, 0.05);
+                        color: {theme.text_secondary};
+                        border: 1px solid rgba(0, 0, 0, 0.08);
+                        border-radius: 12px;
+                        padding: 8px 12px;
+                    }}
+                    QPushButton:hover {{
+                        background-color: rgba(0, 0, 0, 0.08);
+                        color: {theme.text_primary};
+                    }}
+                    QPushButton:pressed {{
+                        background-color: rgba(0, 0, 0, 0.12);
+                    }}
+                """)
 
     def set_active(self, active: bool) -> None:
         """Set button active state.
@@ -123,7 +153,7 @@ class NavButton(QPushButton):
 
 
 class NavigationBar(QWidget):
-    """Fixed bottom navigation bar.
+    """Fixed bottom navigation bar with glassmorphism styling.
 
     Provides touch-friendly buttons for switching between views.
     Designed for always-visible navigation on touchscreen displays.
@@ -146,9 +176,7 @@ class NavigationBar(QWidget):
     ]
 
     # Bar styling
-    BAR_HEIGHT = 64
-    BAR_BACKGROUND = "#1a1a2e"
-    BAR_BORDER_COLOR = "#2a2a4e"
+    BAR_HEIGHT = 72
 
     def __init__(
         self,
@@ -163,6 +191,7 @@ class NavigationBar(QWidget):
             parent: Parent widget.
         """
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
         self._nav_items = nav_items or self.DEFAULT_NAV_ITEMS
         self._buttons: Dict[str, NavButton] = {}
@@ -170,20 +199,25 @@ class NavigationBar(QWidget):
 
         self._setup_ui()
 
+        # Register for theme changes
+        ThemeManager.on_theme_changed(self._on_theme_changed)
+
     def _setup_ui(self) -> None:
         """Set up the navigation bar UI."""
         # Configure container
         self.setFixedHeight(self.BAR_HEIGHT)
-        self.setStyleSheet(f"""
-            NavigationBar {{
-                background-color: {self.BAR_BACKGROUND};
-                border-top: 1px solid {self.BAR_BORDER_COLOR};
-            }}
-        """)
+
+        # Add subtle shadow at top
+        shadow = QGraphicsDropShadowEffect(self)
+        shadow.setBlurRadius(20)
+        shadow.setXOffset(0)
+        shadow.setYOffset(-4)
+        shadow.setColor(QColor(0, 0, 0, 40))
+        self.setGraphicsEffect(shadow)
 
         # Main layout
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(8)
 
         # Create navigation buttons
@@ -196,6 +230,46 @@ class NavigationBar(QWidget):
             self._buttons[view_name] = button
 
         logger.debug(f"Navigation bar created with {len(self._buttons)} buttons")
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        """Paint the glassmorphism background."""
+        theme = ThemeManager.get_theme()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Create rounded rectangle path (rounded on top only)
+        path = QPainterPath()
+        radius = 20
+        rect = self.rect()
+
+        # Start from bottom-left, go counter-clockwise
+        path.moveTo(rect.left(), rect.bottom())
+        path.lineTo(rect.left(), rect.top() + radius)
+        path.quadTo(rect.left(), rect.top(), rect.left() + radius, rect.top())
+        path.lineTo(rect.right() - radius, rect.top())
+        path.quadTo(rect.right(), rect.top(), rect.right(), rect.top() + radius)
+        path.lineTo(rect.right(), rect.bottom())
+        path.closeSubpath()
+
+        # Fill with semi-transparent background
+        bg_color = ThemeManager.get_qcolor(theme.nav_background)
+        painter.fillPath(path, bg_color)
+
+        # Subtle top border
+        border_color = ThemeManager.get_qcolor(theme.glass.border_color)
+        painter.setPen(border_color)
+        painter.drawLine(
+            rect.left() + radius,
+            rect.top(),
+            rect.right() - radius,
+            rect.top()
+        )
+
+        painter.end()
 
     def _on_button_clicked(self, view_name: str) -> None:
         """Handle navigation button click.

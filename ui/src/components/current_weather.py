@@ -1,68 +1,33 @@
-"""Current weather display component.
+"""Current weather display component with glassmorphism styling.
 
 Shows the current temperature, weather condition, and additional details
-like humidity and wind speed.
+like humidity and wind speed using theme-aware styling.
 """
 
 from typing import Any, Dict, Optional
 
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PySide6.QtWidgets import (
-    QFrame,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QVBoxLayout,
     QWidget,
 )
 
-
-# Weather condition to emoji mapping
-CONDITION_EMOJIS = {
-    "clear": "☀️",
-    "mainly_clear": "🌤️",
-    "partly_cloudy": "⛅",
-    "overcast": "☁️",
-    "fog": "🌫️",
-    "depositing_rime_fog": "🌫️",
-    "drizzle_light": "🌦️",
-    "drizzle_moderate": "🌧️",
-    "drizzle_dense": "🌧️",
-    "freezing_drizzle_light": "🌨️",
-    "freezing_drizzle_dense": "🌨️",
-    "rain_slight": "🌧️",
-    "rain_moderate": "🌧️",
-    "rain_heavy": "🌧️",
-    "freezing_rain_light": "🌨️",
-    "freezing_rain_heavy": "🌨️",
-    "snow_slight": "🌨️",
-    "snow_moderate": "❄️",
-    "snow_heavy": "❄️",
-    "snow_grains": "❄️",
-    "rain_showers_slight": "🌦️",
-    "rain_showers_moderate": "🌧️",
-    "rain_showers_violent": "⛈️",
-    "snow_showers_slight": "🌨️",
-    "snow_showers_heavy": "❄️",
-    "thunderstorm": "⛈️",
-    "thunderstorm_hail_slight": "⛈️",
-    "thunderstorm_hail_heavy": "⛈️",
-    "unknown": "❓",
-}
+from src.components.weather_icon import WeatherIcon
+from src.theme import ThemeManager
 
 
-class CurrentWeatherDisplay(QFrame):
-    """Widget displaying current weather conditions.
+class CurrentWeatherDisplay(QWidget):
+    """Widget displaying current weather conditions with glassmorphism styling.
 
     Shows:
     - Large temperature display
-    - Weather condition icon and text
-    - Humidity and wind speed (optional)
+    - Weather condition icon (SVG-based)
+    - Humidity and wind speed details
     """
-
-    BACKGROUND_COLOR = "#2a2a4a"
-    TEXT_COLOR = "#eaeaea"
-    ACCENT_COLOR = "#4a90d9"
-    SECONDARY_COLOR = "#8a8aaa"
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         """Initialize the current weather display.
@@ -71,23 +36,26 @@ class CurrentWeatherDisplay(QFrame):
             parent: Parent widget.
         """
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._compact = False
         self._setup_ui()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the widget UI."""
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setStyleSheet(f"""
-            QFrame {{
-                background-color: {self.BACKGROUND_COLOR};
-                border-radius: 12px;
-                padding: 16px;
-            }}
-        """)
+        # Add subtle drop shadow
+        shadow = QGraphicsDropShadowEffect(self)
+        shadow.setBlurRadius(20)
+        shadow.setXOffset(0)
+        shadow.setYOffset(4)
+        shadow.setColor(QColor(0, 0, 0, 30))
+        self.setGraphicsEffect(shadow)
+
+        theme = ThemeManager.get_theme()
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(16)
 
         # Title
         self._title_label = QLabel("Current Weather")
@@ -95,30 +63,31 @@ class CurrentWeatherDisplay(QFrame):
         title_font.setPointSize(14)
         title_font.setBold(True)
         self._title_label.setFont(title_font)
-        self._title_label.setStyleSheet(f"color: {self.ACCENT_COLOR};")
+        self._title_label.setStyleSheet(
+            f"color: {theme.accent_primary}; background: transparent;"
+        )
         layout.addWidget(self._title_label)
 
         # Main weather display (temperature + icon)
         main_row = QHBoxLayout()
-        main_row.setSpacing(16)
+        main_row.setSpacing(24)
 
         # Temperature
         self._temp_label = QLabel("--°C")
         temp_font = QFont()
-        temp_font.setPointSize(48)
+        temp_font.setPointSize(52)
         temp_font.setBold(True)
         self._temp_label.setFont(temp_font)
-        self._temp_label.setStyleSheet(f"color: {self.TEXT_COLOR};")
+        self._temp_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
         main_row.addWidget(self._temp_label)
 
         main_row.addStretch()
 
-        # Weather icon (emoji)
-        self._icon_label = QLabel("☀️")
-        icon_font = QFont()
-        icon_font.setPointSize(48)
-        self._icon_label.setFont(icon_font)
-        main_row.addWidget(self._icon_label)
+        # Weather icon (SVG) - Very large size to dominate the card
+        self._weather_icon = WeatherIcon(condition="unknown", size=220)
+        main_row.addWidget(self._weather_icon)
 
         layout.addLayout(main_row)
 
@@ -127,43 +96,55 @@ class CurrentWeatherDisplay(QFrame):
         condition_font = QFont()
         condition_font.setPointSize(16)
         self._condition_label.setFont(condition_font)
-        self._condition_label.setStyleSheet(f"color: {self.SECONDARY_COLOR};")
+        self._condition_label.setStyleSheet(
+            f"color: {theme.text_secondary}; background: transparent;"
+        )
         layout.addWidget(self._condition_label)
 
         # Details row (humidity + wind)
         details_row = QHBoxLayout()
-        details_row.setSpacing(24)
+        details_row.setSpacing(32)
 
         # Humidity
         humidity_container = QVBoxLayout()
-        humidity_container.setSpacing(2)
+        humidity_container.setSpacing(4)
 
         humidity_title = QLabel("Humidity")
-        humidity_title.setStyleSheet(f"color: {self.SECONDARY_COLOR}; font-size: 10px;")
+        humidity_title.setStyleSheet(
+            f"color: {theme.text_muted}; font-size: 11px; background: transparent;"
+        )
         humidity_container.addWidget(humidity_title)
 
         self._humidity_label = QLabel("--%")
         humidity_font = QFont()
-        humidity_font.setPointSize(14)
+        humidity_font.setPointSize(16)
+        humidity_font.setBold(True)
         self._humidity_label.setFont(humidity_font)
-        self._humidity_label.setStyleSheet(f"color: {self.TEXT_COLOR};")
+        self._humidity_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
         humidity_container.addWidget(self._humidity_label)
 
         details_row.addLayout(humidity_container)
 
         # Wind speed
         wind_container = QVBoxLayout()
-        wind_container.setSpacing(2)
+        wind_container.setSpacing(4)
 
         wind_title = QLabel("Wind")
-        wind_title.setStyleSheet(f"color: {self.SECONDARY_COLOR}; font-size: 10px;")
+        wind_title.setStyleSheet(
+            f"color: {theme.text_muted}; font-size: 11px; background: transparent;"
+        )
         wind_container.addWidget(wind_title)
 
         self._wind_label = QLabel("-- km/h")
         wind_font = QFont()
-        wind_font.setPointSize(14)
+        wind_font.setPointSize(16)
+        wind_font.setBold(True)
         self._wind_label.setFont(wind_font)
-        self._wind_label.setStyleSheet(f"color: {self.TEXT_COLOR};")
+        self._wind_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
         wind_container.addWidget(self._wind_label)
 
         details_row.addLayout(wind_container)
@@ -171,6 +152,50 @@ class CurrentWeatherDisplay(QFrame):
 
         layout.addLayout(details_row)
         layout.addStretch()
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._title_label.setStyleSheet(
+            f"color: {theme.accent_primary}; background: transparent;"
+        )
+        self._temp_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        self._condition_label.setStyleSheet(
+            f"color: {theme.text_secondary}; background: transparent;"
+        )
+        self._humidity_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        self._wind_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        """Paint the glassmorphism background."""
+        theme = ThemeManager.get_theme()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Create rounded rectangle path
+        path = QPainterPath()
+        path.addRoundedRect(
+            0, 0, self.width(), self.height(),
+            theme.glass.corner_radius, theme.glass.corner_radius
+        )
+
+        # Fill with semi-transparent glass color
+        bg_color = QColor(theme.glass.background_color)
+        bg_color.setAlpha(theme.glass.background_opacity)
+        painter.fillPath(path, bg_color)
+
+        # Subtle border
+        border_color = ThemeManager.get_qcolor(theme.glass.border_color)
+        painter.setPen(border_color)
+        painter.drawPath(path)
+
+        painter.end()
 
     def set_weather(self, weather_data: Optional[Dict[str, Any]]) -> None:
         """Set the current weather data.
@@ -180,7 +205,7 @@ class CurrentWeatherDisplay(QFrame):
         """
         if weather_data is None:
             self._temp_label.setText("--°C")
-            self._icon_label.setText("❓")
+            self._weather_icon.set_condition("unknown")
             self._condition_label.setText("No data available")
             self._humidity_label.setText("--%")
             self._wind_label.setText("-- km/h")
@@ -195,8 +220,7 @@ class CurrentWeatherDisplay(QFrame):
 
         # Condition icon
         condition = weather_data.get("condition", "unknown")
-        emoji = CONDITION_EMOJIS.get(condition, "❓")
-        self._icon_label.setText(emoji)
+        self._weather_icon.set_condition(condition)
 
         # Condition text
         condition_text = weather_data.get("condition_text", "Unknown")
@@ -231,16 +255,12 @@ class CurrentWeatherDisplay(QFrame):
             temp_font.setBold(True)
             self._temp_label.setFont(temp_font)
 
-            icon_font = QFont()
-            icon_font.setPointSize(36)
-            self._icon_label.setFont(icon_font)
+            self._weather_icon.set_size(160)
         else:
             # Normal fonts
             temp_font = QFont()
-            temp_font.setPointSize(48)
+            temp_font.setPointSize(52)
             temp_font.setBold(True)
             self._temp_label.setFont(temp_font)
 
-            icon_font = QFont()
-            icon_font.setPointSize(48)
-            self._icon_label.setFont(icon_font)
+            self._weather_icon.set_size(220)

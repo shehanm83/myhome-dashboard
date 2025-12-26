@@ -61,6 +61,12 @@ class CacheConfig(BaseModel):
     temperature_ttl_seconds: int = 90
 
 
+class ThemeConfig(BaseModel):
+    """Theme configuration."""
+
+    mode: str = "dark"  # "light" or "dark"
+
+
 class Settings(BaseSettings):
     """Application settings loaded from config file and environment."""
 
@@ -70,6 +76,7 @@ class Settings(BaseSettings):
     brightness: BrightnessConfig = Field(default_factory=BrightnessConfig)
     night_mode: NightModeConfig = Field(default_factory=NightModeConfig)
     cache: CacheConfig = Field(default_factory=CacheConfig)
+    theme: ThemeConfig = Field(default_factory=ThemeConfig)
 
     class Config:
         env_prefix = "HOMEDASHBOARD_UI_"

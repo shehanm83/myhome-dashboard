@@ -1,16 +1,17 @@
 """Base QWidget class for all views.
 
 Provides common functionality and styling for dashboard views,
-including optional navigation bar integration.
+including optional navigation bar integration and theme support.
 """
 
 from typing import Optional
 
 from PySide6.QtCore import Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter
 from PySide6.QtWidgets import QFrame, QVBoxLayout, QWidget
 
 from src.components.nav_bar import NavigationBar
+from src.theme import ThemeManager
 
 
 class BaseView(QWidget):
@@ -18,6 +19,7 @@ class BaseView(QWidget):
 
     Provides common layout, styling, and navigation functionality.
     Optionally includes a bottom navigation bar for quick screen switching.
+    Uses the theme system for consistent styling across light/dark modes.
 
     Signals:
         view_activated: Emitted when the view becomes active.
@@ -31,13 +33,11 @@ class BaseView(QWidget):
     navigation_requested = Signal(str)  # View name to navigate to
     user_activity = Signal()  # Emitted on user interaction
 
-    # Default style constants
-    BACKGROUND_COLOR = "#1a1a2e"
-    TEXT_COLOR = "#eaeaea"
-    ACCENT_COLOR = "#4a90d9"
-
     # Whether to show navigation bar in this view (override in subclasses)
     SHOW_NAV_BAR = True
+
+    # Whether to paint gradient background (override in subclasses if needed)
+    PAINT_GRADIENT_BACKGROUND = True
 
     def __init__(
         self,
@@ -60,12 +60,19 @@ class BaseView(QWidget):
         self._setup_base_style()
         self._setup_base_layout()
 
+        # Register for theme changes
+        ThemeManager.on_theme_changed(self._on_theme_changed)
+
     def _setup_base_style(self) -> None:
         """Configure base styling for the view."""
+        theme = ThemeManager.get_theme()
         self.setStyleSheet(f"""
             QWidget {{
-                background-color: {self.BACKGROUND_COLOR};
-                color: {self.TEXT_COLOR};
+                background-color: transparent;
+                color: {theme.text_primary};
+            }}
+            QLabel {{
+                background-color: transparent;
             }}
         """)
 
@@ -77,6 +84,7 @@ class BaseView(QWidget):
 
         # Content container (stretches to fill available space)
         self._content_widget = QWidget()
+        self._content_widget.setStyleSheet("background-color: transparent;")
         self._content_layout = QVBoxLayout(self._content_widget)
         self._content_layout.setContentsMargins(16, 16, 16, 16)
         self._content_layout.setSpacing(8)
@@ -88,6 +96,37 @@ class BaseView(QWidget):
             self._nav_bar = NavigationBar()
             self._nav_bar.navigation_requested.connect(self._on_nav_bar_navigation)
             self._main_layout.addWidget(self._nav_bar)
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes.
+
+        Args:
+            theme: New theme colors.
+        """
+        self._setup_base_style()
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        """Paint the gradient background.
+
+        Args:
+            event: Paint event.
+        """
+        if self.PAINT_GRADIENT_BACKGROUND:
+            theme = ThemeManager.get_theme()
+            painter = QPainter(self)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+            # Create gradient
+            gradient = QLinearGradient(0, 0, self.width(), self.height())
+            gradient.setColorAt(0, QColor(theme.background_primary))
+            gradient.setColorAt(1, QColor(theme.background_secondary))
+
+            # Fill entire widget
+            painter.fillRect(self.rect(), gradient)
+            painter.end()
+
+        super().paintEvent(event)
 
     def _on_nav_bar_navigation(self, view_name: str) -> None:
         """Handle navigation request from the nav bar.
@@ -207,8 +246,18 @@ class BaseView(QWidget):
         Returns:
             QFrame configured as a horizontal line.
         """
+        theme = ThemeManager.get_theme()
         separator = QFrame()
         separator.setFrameShape(QFrame.Shape.HLine)
         separator.setFrameShadow(QFrame.Shadow.Plain)
-        separator.setStyleSheet(f"color: {self.ACCENT_COLOR};")
+        separator.setStyleSheet(f"color: {theme.separator_color};")
+        separator.setMaximumHeight(1)
         return separator
+
+    def get_theme(self):
+        """Get current theme colors for convenience.
+
+        Returns:
+            Current ThemeColors instance.
+        """
+        return ThemeManager.get_theme()

@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -19,24 +19,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src.theme import ThemeManager
+
 logger = logging.getLogger(__name__)
 
 
-class DayColumn(QFrame):
+class DayColumn(QWidget):
     """Single day column in the week grid.
 
-    Displays day header and events for that day.
+    Displays day header and events for that day with glassmorphism styling.
     """
-
-    # Style constants
-    HEADER_BG = "#2a2a4a"
-    HEADER_TEXT = "#4a90d9"
-    TODAY_HEADER_BG = "#4a90d9"
-    TODAY_HEADER_TEXT = "#ffffff"
-    CONTENT_BG = "#1a1a2e"
-    EVENT_BG = "#2a2a3e"
-    EVENT_TEXT = "#eaeaea"
-    ALL_DAY_BG = "#3a5a7a"
 
     def __init__(
         self,
@@ -54,36 +46,30 @@ class DayColumn(QFrame):
             parent: Parent widget.
         """
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._date = date
         self._is_today = is_today
         self._compact = compact
         self._events: List[Dict[str, Any]] = []
 
         self._setup_ui()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the day column UI."""
-        self.setFrameStyle(QFrame.Shape.StyledPanel)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
+        theme = ThemeManager.get_theme()
+
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(4)
 
         # Header with day name and date
-        self._header = QFrame()
-        header_bg = self.TODAY_HEADER_BG if self._is_today else self.HEADER_BG
-        header_text = self.TODAY_HEADER_TEXT if self._is_today else self.HEADER_TEXT
-        self._header.setStyleSheet(f"""
-            QFrame {{
-                background-color: {header_bg};
-                border-bottom: 1px solid #3a3a5a;
-            }}
-        """)
-
-        header_layout = QVBoxLayout(self._header)
-        header_layout.setContentsMargins(4, 4, 4, 4)
-        header_layout.setSpacing(0)
+        self._header_widget = QWidget()
+        header_layout = QVBoxLayout(self._header_widget)
+        header_layout.setContentsMargins(8, 8, 8, 8)
+        header_layout.setSpacing(2)
 
         # Parse date and format
         try:
@@ -96,51 +82,91 @@ class DayColumn(QFrame):
 
         # Day name label
         self._day_name_label = QLabel(day_name)
-        day_name_font = QFont()
-        day_name_font.setPointSize(10 if self._compact else 12)
+        day_name_font = QFont("Segoe UI", 11 if self._compact else 13)
         day_name_font.setBold(True)
         self._day_name_label.setFont(day_name_font)
         self._day_name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._day_name_label.setStyleSheet(f"color: {header_text}; background: transparent;")
         header_layout.addWidget(self._day_name_label)
 
         # Day number label
         self._day_num_label = QLabel(day_num)
-        day_num_font = QFont()
-        day_num_font.setPointSize(14 if self._compact else 18)
+        day_num_font = QFont("Segoe UI", 16 if self._compact else 20)
         day_num_font.setBold(True)
         self._day_num_label.setFont(day_num_font)
         self._day_num_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._day_num_label.setStyleSheet(f"color: {header_text}; background: transparent;")
         header_layout.addWidget(self._day_num_label)
 
-        layout.addWidget(self._header)
+        layout.addWidget(self._header_widget)
 
         # Events container
-        self._events_container = QFrame()
-        self._events_container.setStyleSheet(f"""
-            QFrame {{
-                background-color: {self.CONTENT_BG};
-            }}
-        """)
-
+        self._events_container = QWidget()
         self._events_layout = QVBoxLayout(self._events_container)
-        self._events_layout.setContentsMargins(2, 4, 2, 4)
-        self._events_layout.setSpacing(2)
+        self._events_layout.setContentsMargins(4, 8, 4, 8)
+        self._events_layout.setSpacing(4)
         self._events_layout.addStretch()
 
         layout.addWidget(self._events_container, stretch=1)
 
-    def set_events(self, events: List[Dict[str, Any]]) -> None:
-        """Set events to display in this day column.
+        self._apply_theme()
 
-        Args:
-            events: List of event dictionaries with title, start_time, all_day.
-        """
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._apply_theme()
+        self.update()
+
+    def _apply_theme(self) -> None:
+        """Apply current theme colors."""
+        theme = ThemeManager.get_theme()
+
+        if self._is_today:
+            header_color = theme.accent_primary
+            text_color = theme.text_inverse
+        else:
+            header_color = theme.text_primary
+            text_color = theme.text_primary if ThemeManager.is_dark() else theme.text_secondary
+
+        self._day_name_label.setStyleSheet(
+            f"color: {header_color if self._is_today else theme.accent_primary}; background: transparent;"
+        )
+        self._day_num_label.setStyleSheet(
+            f"color: {text_color}; background: transparent;"
+        )
+
+    def paintEvent(self, event) -> None:
+        """Paint the glassmorphism background."""
+        theme = ThemeManager.get_theme()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Create rounded rectangle path
+        path = QPainterPath()
+        path.addRoundedRect(0, 0, self.width(), self.height(), 12, 12)
+
+        # Fill with glass color
+        bg_color = QColor(theme.glass.background_color)
+        if self._is_today:
+            bg_color.setAlpha(theme.glass.background_opacity + 40)
+        else:
+            bg_color.setAlpha(max(60, theme.glass.background_opacity - 40))
+        painter.fillPath(path, bg_color)
+
+        # Border
+        border_color = ThemeManager.get_qcolor(theme.glass.border_color)
+        if self._is_today:
+            border_color = ThemeManager.get_qcolor(theme.accent_primary)
+            border_color.setAlpha(150)
+        painter.setPen(border_color)
+        painter.drawPath(path)
+
+        painter.end()
+
+    def set_events(self, events: List[Dict[str, Any]]) -> None:
+        """Set events to display in this day column."""
         self._events = events
+        theme = ThemeManager.get_theme()
 
         # Clear existing event widgets
-        while self._events_layout.count() > 1:  # Keep the stretch
+        while self._events_layout.count() > 1:
             item = self._events_layout.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
@@ -155,32 +181,23 @@ class DayColumn(QFrame):
         remaining = len(events) - max_display
         if remaining > 0:
             more_label = QLabel(f"+{remaining} more")
-            more_font = QFont()
-            more_font.setPointSize(8)
+            more_font = QFont("Segoe UI", 9)
             more_font.setItalic(True)
             more_label.setFont(more_font)
-            more_label.setStyleSheet("color: #6a6a8a; background: transparent;")
+            more_label.setStyleSheet(f"color: {theme.text_muted}; background: transparent;")
             more_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self._events_layout.insertWidget(max_display, more_label)
 
     def _create_event_label(self, event: Dict[str, Any]) -> QLabel:
-        """Create a label for an event.
-
-        Args:
-            event: Event dictionary.
-
-        Returns:
-            Configured QLabel.
-        """
+        """Create a label for an event."""
+        theme = ThemeManager.get_theme()
         title = event.get("title", "Untitled")
         all_day = event.get("all_day", False)
 
-        # Truncate title for compact display
         max_chars = 15 if self._compact else 20
         if len(title) > max_chars:
             title = title[: max_chars - 3] + "..."
 
-        # Format time if not all-day
         if not all_day:
             start_time = event.get("start_time", "")
             try:
@@ -194,67 +211,53 @@ class DayColumn(QFrame):
                 pass
 
         label = QLabel(title)
-        label_font = QFont()
-        label_font.setPointSize(8 if self._compact else 9)
+        label_font = QFont("Segoe UI", 9 if self._compact else 10)
         label.setFont(label_font)
         label.setWordWrap(True)
 
-        bg_color = self.ALL_DAY_BG if all_day else self.EVENT_BG
+        if all_day:
+            bg_color = theme.accent_primary
+        else:
+            bg_color = theme.accent_secondary if ThemeManager.is_dark() else "#e8e0f0"
+
         label.setStyleSheet(f"""
             QLabel {{
                 background-color: {bg_color};
-                color: {self.EVENT_TEXT};
-                padding: 2px 4px;
-                border-radius: 2px;
+                color: {theme.text_inverse if all_day else theme.text_primary};
+                padding: 4px 6px;
+                border-radius: 4px;
             }}
         """)
 
         return label
 
     def set_compact(self, compact: bool) -> None:
-        """Set compact display mode.
-
-        Args:
-            compact: If True, use compact layout.
-        """
+        """Set compact display mode."""
         if self._compact != compact:
             self._compact = compact
-            self.set_events(self._events)  # Refresh display
+            self.set_events(self._events)
 
     @property
     def date(self) -> str:
-        """Get the date for this column."""
         return self._date
 
     @property
     def is_today(self) -> bool:
-        """Check if this is today's column."""
         return self._is_today
 
 
 class WeekGrid(QWidget):
-    """7-day calendar grid widget.
+    """7-day calendar grid widget with glassmorphism styling."""
 
-    Displays a week of events in a horizontal grid layout.
-
-    Signals:
-        day_clicked: Emitted when a day column is clicked.
-    """
-
-    day_clicked = Signal(str)  # Date string (YYYY-MM-DD)
+    day_clicked = Signal(str)
 
     def __init__(
         self,
         compact: bool = False,
         parent: Optional[QWidget] = None,
     ) -> None:
-        """Initialize the week grid.
-
-        Args:
-            compact: If True, use compact layout.
-            parent: Parent widget.
-        """
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._compact = compact
         self._day_columns: List[DayColumn] = []
 
@@ -262,15 +265,11 @@ class WeekGrid(QWidget):
 
     def _setup_ui(self) -> None:
         """Set up the week grid UI."""
-        self.setStyleSheet("background-color: #1a1a2e;")
-
         self._grid_layout = QGridLayout(self)
         self._grid_layout.setContentsMargins(0, 0, 0, 0)
-        self._grid_layout.setSpacing(2)
+        self._grid_layout.setSpacing(8)
 
-        # Create 7 day columns (will be populated with actual data later)
         for i in range(7):
-            # Create placeholder columns - will be replaced when data arrives
             day_column = DayColumn(
                 date="2025-01-01",
                 is_today=False,
@@ -281,22 +280,16 @@ class WeekGrid(QWidget):
             self._day_columns.append(day_column)
 
     def set_week_data(self, days: List[Dict[str, Any]]) -> None:
-        """Set the week data to display.
-
-        Args:
-            days: List of 7 day dictionaries with date, is_today, events.
-        """
+        """Set the week data to display."""
         if len(days) != 7:
             logger.warning(f"Expected 7 days, got {len(days)}")
             return
 
-        # Clear existing columns
         for col in self._day_columns:
             self._grid_layout.removeWidget(col)
             col.deleteLater()
         self._day_columns.clear()
 
-        # Create new columns with data
         for i, day_data in enumerate(days):
             day_column = DayColumn(
                 date=day_data.get("date", ""),
@@ -310,11 +303,7 @@ class WeekGrid(QWidget):
             self._day_columns.append(day_column)
 
     def set_compact(self, compact: bool) -> None:
-        """Set compact display mode.
-
-        Args:
-            compact: If True, use compact layout.
-        """
+        """Set compact display mode."""
         if self._compact != compact:
             self._compact = compact
             for col in self._day_columns:

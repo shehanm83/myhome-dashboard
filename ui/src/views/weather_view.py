@@ -1,7 +1,7 @@
-"""Weather View screen for displaying weather information.
+"""Weather View screen with glassmorphism styling.
 
 Shows current weather conditions and 5-day forecast with
-condition icons and temperature display in Celsius.
+SVG weather icons and temperature display in Celsius.
 """
 
 import logging
@@ -20,13 +20,14 @@ from PySide6.QtWidgets import (
 from src.components.current_weather import CurrentWeatherDisplay
 from src.components.forecast_display import ForecastDisplay
 from src.services.api_client import APIClient
+from src.theme import ThemeManager
 from src.views.base_view import BaseView
 
 logger = logging.getLogger(__name__)
 
 
 class WeatherView(BaseView):
-    """Weather View screen.
+    """Weather View screen with glassmorphism styling.
 
     Displays:
     - Current weather conditions (temperature, condition, humidity, wind)
@@ -34,8 +35,9 @@ class WeatherView(BaseView):
 
     Features:
     - Automatic periodic data refresh
-    - Weather condition icons (emoji-based)
+    - SVG weather icons
     - Temperature display in Celsius
+    - Theme-aware styling
 
     Signals:
         data_refreshed: Emitted when data is refreshed.
@@ -74,26 +76,47 @@ class WeatherView(BaseView):
 
         self._setup_ui()
         self._setup_refresh_timer()
+        ThemeManager.on_theme_changed(self._on_theme_changed)
 
     def _setup_ui(self) -> None:
         """Set up the Weather View UI."""
-        # Header with title and stale indicator
+        theme = ThemeManager.get_theme()
+
+        # Header with title, location, and stale indicator
         header_layout = QHBoxLayout()
         header_layout.setSpacing(12)
 
+        # Title and location container
+        title_container = QVBoxLayout()
+        title_container.setSpacing(2)
+
         title_label = QLabel("Weather")
-        title_font = QFont()
-        title_font.setPointSize(24)
+        title_font = QFont("Segoe UI", 24)
         title_font.setBold(True)
         title_label.setFont(title_font)
-        title_label.setStyleSheet(f"color: {self.TEXT_COLOR};")
-        header_layout.addWidget(title_label)
+        title_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        title_container.addWidget(title_label)
+        self._title_label = title_label
 
+        # Location subtitle
+        self._location_label = QLabel("Linköping, Sweden")
+        location_font = QFont("Segoe UI", 12)
+        self._location_label.setFont(location_font)
+        self._location_label.setStyleSheet(
+            f"color: {theme.text_secondary}; background: transparent;"
+        )
+        title_container.addWidget(self._location_label)
+
+        header_layout.addLayout(title_container)
         header_layout.addStretch()
 
         # Stale data indicator
         self._stale_indicator = QLabel()
-        self._stale_indicator.setStyleSheet("color: #c0a050; font-style: italic;")
+        self._stale_indicator.setStyleSheet(
+            f"color: {theme.accent_warning}; font-style: italic; background: transparent;"
+        )
         stale_font = QFont()
         stale_font.setPointSize(10)
         self._stale_indicator.setFont(stale_font)
@@ -102,7 +125,9 @@ class WeatherView(BaseView):
 
         # Last updated time
         self._last_updated_label = QLabel()
-        self._last_updated_label.setStyleSheet("color: #6a6a8a;")
+        self._last_updated_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
         updated_font = QFont()
         updated_font.setPointSize(10)
         self._last_updated_label.setFont(updated_font)
@@ -127,6 +152,21 @@ class WeatherView(BaseView):
         content_layout.addWidget(self._forecast_display, stretch=1)
 
         self.content_layout.addLayout(content_layout, stretch=1)
+
+    def _on_theme_changed(self, theme) -> None:
+        """Handle theme changes."""
+        self._title_label.setStyleSheet(
+            f"color: {theme.text_primary}; background: transparent;"
+        )
+        self._location_label.setStyleSheet(
+            f"color: {theme.text_secondary}; background: transparent;"
+        )
+        self._stale_indicator.setStyleSheet(
+            f"color: {theme.accent_warning}; font-style: italic; background: transparent;"
+        )
+        self._last_updated_label.setStyleSheet(
+            f"color: {theme.text_muted}; background: transparent;"
+        )
 
     def _setup_refresh_timer(self) -> None:
         """Set up the periodic refresh timer."""

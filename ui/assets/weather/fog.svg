@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="fogGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#B0BEC5;stop-opacity:0.3"/>
+      <stop offset="50%" style="stop-color:#B0BEC5;stop-opacity:0.8"/>
+      <stop offset="100%" style="stop-color:#B0BEC5;stop-opacity:0.3"/>
+    </linearGradient>
+  </defs>
+  <!-- Fog layers -->
+  <rect x="6" y="18" width="52" height="4" rx="2" fill="url(#fogGrad)" opacity="0.6"/>
+  <rect x="10" y="26" width="44" height="4" rx="2" fill="url(#fogGrad)" opacity="0.8"/>
+  <rect x="4" y="34" width="56" height="4" rx="2" fill="url(#fogGrad)" opacity="0.9"/>
+  <rect x="8" y="42" width="48" height="4" rx="2" fill="url(#fogGrad)" opacity="0.7"/>
+  <rect x="12" y="50" width="40" height="4" rx="2" fill="url(#fogGrad)" opacity="0.5"/>
+</svg>
