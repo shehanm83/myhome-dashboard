@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.middleware import setup_middleware
-from src.api.routes import health, month, notes, reminders, settings, temperature, today, weather, week
+from src.api.routes import health, month, notes, protected, reminders, settings, temperature, today, weather, week
 from src.services.scheduler import get_scheduler, setup_default_tasks
 from src.database import get_db
 from src.models.init_db import init_db
@@ -88,6 +88,7 @@ def create_app() -> FastAPI:
     app.include_router(month.router, prefix="/api")
     app.include_router(weather.router, prefix="/api")
     app.include_router(notes.router, prefix="/api")
+    app.include_router(protected.router, prefix="/api")
 
     return app
 

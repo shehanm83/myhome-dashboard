@@ -1,15 +1,16 @@
 """Local data cache service.
 
 Provides caching for API responses to survive backend outages.
+Includes staleness tracking with 3x update interval threshold.
 """
 
 import json
 import logging
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Set
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from src.config import get_cache_path, get_settings
 
@@ -80,15 +81,19 @@ class DataCache(QObject):
     """Local cache service for API data.
 
     Stores data locally to survive backend outages and provides
-    staleness indicators.
+    staleness indicators based on 3x update interval threshold.
 
     Signals:
-        data_stale: Emitted when cached data becomes stale.
+        data_stale: Emitted when cached data becomes stale (3x TTL).
+        data_fresh: Emitted when data is refreshed.
         cache_cleared: Emitted when cache is cleared.
+        staleness_changed: Emitted when any staleness status changes.
     """
 
     data_stale = Signal(str)  # Cache key
+    data_fresh = Signal(str)  # Cache key
     cache_cleared = Signal()
+    staleness_changed = Signal(set)  # Set of stale keys
 
     # Cache keys
     KEY_EVENTS = "events"
@@ -97,6 +102,12 @@ class DataCache(QObject):
     KEY_TEMPERATURE = "temperature"
     KEY_NOTES = "notes"
     KEY_SETTINGS = "settings"
+
+    # Staleness multiplier (data is stale after 3x TTL)
+    STALENESS_MULTIPLIER = 3.0
+
+    # Staleness check interval (seconds)
+    STALENESS_CHECK_INTERVAL = 30
 
     def __init__(self, parent: Optional[QObject] = None) -> None:
         """Initialize the data cache.
@@ -108,6 +119,8 @@ class DataCache(QObject):
 
         self._cache_dir = get_cache_path()
         self._memory_cache: Dict[str, CacheEntry] = {}
+        self._stale_keys: Set[str] = set()
+        self._staleness_callbacks: Dict[str, Callable[[str, bool], None]] = {}
 
         # Load TTL settings
         settings = get_settings()
@@ -122,6 +135,11 @@ class DataCache(QObject):
 
         # Load persisted cache
         self._load_from_disk()
+
+        # Staleness check timer
+        self._staleness_timer = QTimer(self)
+        self._staleness_timer.timeout.connect(self._check_staleness)
+        self._staleness_timer.start(self.STALENESS_CHECK_INTERVAL * 1000)
 
     def _get_cache_file(self, key: str) -> Path:
         """Get the cache file path for a key."""
@@ -197,7 +215,41 @@ class DataCache(QObject):
         self._memory_cache[key] = entry
         self._save_to_disk(key, entry)
 
+        # Mark as fresh if was stale
+        if key in self._stale_keys:
+            self._stale_keys.remove(key)
+            self.data_fresh.emit(key)
+            self.staleness_changed.emit(self._stale_keys.copy())
+            logger.debug(f"Data freshened: {key}")
+
         logger.debug(f"Cached: {key}")
+
+    def _check_staleness(self) -> None:
+        """Check all cache entries for staleness.
+
+        Called periodically to detect when data becomes stale.
+        """
+        changed = False
+        for key in self._ttl_map:
+            entry = self._memory_cache.get(key)
+            is_stale = entry is None or entry.is_stale
+
+            if is_stale and key not in self._stale_keys:
+                # Became stale
+                self._stale_keys.add(key)
+                self.data_stale.emit(key)
+                changed = True
+                logger.debug(f"Data became stale: {key}")
+
+            elif not is_stale and key in self._stale_keys:
+                # Became fresh
+                self._stale_keys.remove(key)
+                self.data_fresh.emit(key)
+                changed = True
+                logger.debug(f"Data became fresh: {key}")
+
+        if changed:
+            self.staleness_changed.emit(self._stale_keys.copy())
 
     def is_fresh(self, key: str) -> bool:
         """Check if cached data is fresh (not expired).
@@ -294,3 +346,22 @@ class DataCache(QObject):
             logger.warning(f"Fetch failed for {key}: {e}")
             # Return stale data if available
             return self.get(key)
+
+    @property
+    def stale_keys(self) -> Set[str]:
+        """Get the set of currently stale cache keys.
+
+        Returns:
+            Set of cache keys that are stale (3x TTL).
+        """
+        return self._stale_keys.copy()
+
+    def stop_staleness_checking(self) -> None:
+        """Stop the periodic staleness check timer."""
+        if self._staleness_timer.isActive():
+            self._staleness_timer.stop()
+
+    def start_staleness_checking(self) -> None:
+        """Start the periodic staleness check timer."""
+        if not self._staleness_timer.isActive():
+            self._staleness_timer.start(self.STALENESS_CHECK_INTERVAL * 1000)

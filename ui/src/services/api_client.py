@@ -1,13 +1,15 @@
 """Backend API client with error handling.
 
 Provides a typed interface for communicating with the backend API.
+Includes automatic recovery and cached data fallback when backend is unavailable.
 """
 
 import logging
-from typing import Any, Callable, Dict, Optional
+import time
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import requests
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Slot
 
 from src.config import get_settings
 
@@ -33,6 +35,7 @@ class APIWorker(QRunnable):
     """Background worker for API requests.
 
     Runs API calls in a separate thread to avoid blocking the UI.
+    All network/IO operations run on QThreadPool to ensure non-blocking UI.
     """
 
     def __init__(self, func: Callable, *args, **kwargs):
@@ -48,10 +51,11 @@ class APIWorker(QRunnable):
         self.args = args
         self.kwargs = kwargs
         self.signals = WorkerSignals()
+        self.setAutoDelete(True)
 
     @Slot()
     def run(self) -> None:
-        """Execute the API call in background."""
+        """Execute the API call in background thread."""
         try:
             result = self.func(*self.args, **self.kwargs)
             self.signals.finished.emit(result)
@@ -64,14 +68,20 @@ class APIClient(QObject):
     """Client for communicating with the backend API.
 
     Provides both synchronous and asynchronous methods for API calls.
+    Includes automatic recovery detection and backend unavailable handling.
 
     Signals:
         connection_status_changed: Emitted when backend connectivity changes.
         health_updated: Emitted when health check completes.
+        backend_recovered: Emitted when backend becomes available after outage.
     """
 
     connection_status_changed = Signal(bool)  # is_connected
     health_updated = Signal(dict)  # health data
+    backend_recovered = Signal()  # Emitted when backend comes back online
+
+    # Recovery check interval (seconds)
+    RECOVERY_CHECK_INTERVAL = 10
 
     def __init__(self, parent: Optional[QObject] = None) -> None:
         """Initialize the API client.
@@ -87,12 +97,86 @@ class APIClient(QObject):
         self._retry_count = settings.backend.retry_count
 
         self._is_connected = False
+        self._was_connected = False  # Track previous state for recovery detection
+        self._last_successful_request = 0.0
         self._thread_pool = QThreadPool.globalInstance()
+        self._pending_recovery_callbacks: List[Callable] = []
+
+        # Recovery check timer
+        self._recovery_timer: Optional[QTimer] = None
 
     @property
     def is_connected(self) -> bool:
         """Check if backend is currently reachable."""
         return self._is_connected
+
+    @property
+    def seconds_since_last_success(self) -> float:
+        """Get seconds since last successful API request."""
+        if self._last_successful_request == 0:
+            return float("inf")
+        return time.time() - self._last_successful_request
+
+    def start_recovery_monitoring(self) -> None:
+        """Start monitoring for backend recovery.
+
+        Called when backend becomes unavailable.
+        """
+        if self._recovery_timer is None:
+            self._recovery_timer = QTimer(self)
+            self._recovery_timer.timeout.connect(self._check_recovery)
+
+        if not self._recovery_timer.isActive():
+            self._recovery_timer.start(self.RECOVERY_CHECK_INTERVAL * 1000)
+            logger.info("Started backend recovery monitoring")
+
+    def stop_recovery_monitoring(self) -> None:
+        """Stop monitoring for backend recovery."""
+        if self._recovery_timer and self._recovery_timer.isActive():
+            self._recovery_timer.stop()
+            logger.debug("Stopped backend recovery monitoring")
+
+    def _check_recovery(self) -> None:
+        """Check if backend has recovered."""
+        self.get_health_async(
+            on_success=self._on_recovery_check_success,
+            on_error=self._on_recovery_check_error,
+        )
+
+    def _on_recovery_check_success(self, data: dict) -> None:
+        """Handle successful recovery check."""
+        if not self._is_connected:
+            self._is_connected = True
+            self._was_connected = True
+            self.connection_status_changed.emit(True)
+            self.backend_recovered.emit()
+            self.stop_recovery_monitoring()
+            self._execute_recovery_callbacks()
+            logger.info("Backend recovered")
+
+    def _on_recovery_check_error(self, error: str) -> None:
+        """Handle failed recovery check."""
+        logger.debug(f"Backend still unavailable: {error}")
+
+    def add_recovery_callback(self, callback: Callable) -> None:
+        """Add a callback to execute when backend recovers.
+
+        Args:
+            callback: Function to call on recovery.
+        """
+        if callback not in self._pending_recovery_callbacks:
+            self._pending_recovery_callbacks.append(callback)
+
+    def _execute_recovery_callbacks(self) -> None:
+        """Execute all pending recovery callbacks."""
+        callbacks = self._pending_recovery_callbacks.copy()
+        self._pending_recovery_callbacks.clear()
+
+        for callback in callbacks:
+            try:
+                callback()
+            except Exception as e:
+                logger.error(f"Recovery callback error: {e}")
 
     def _make_request(
         self,
@@ -121,10 +205,20 @@ class APIClient(QObject):
             try:
                 response = requests.request(method, url, **kwargs)
 
-                # Update connection status
+                # Update connection status and track success
+                self._last_successful_request = time.time()
                 if not self._is_connected:
+                    was_disconnected = self._was_connected
                     self._is_connected = True
+                    self._was_connected = True
                     self.connection_status_changed.emit(True)
+                    self.stop_recovery_monitoring()
+
+                    # Emit recovery signal if we were previously connected
+                    if was_disconnected:
+                        self.backend_recovered.emit()
+                        self._execute_recovery_callbacks()
+                        logger.info("Backend connection recovered")
 
                 if response.status_code >= 400:
                     raise APIError(
@@ -144,10 +238,11 @@ class APIClient(QObject):
                     f"{self._retry_count}): {e}"
                 )
 
-                # Update connection status
-                if self._is_connected:
+                # Update connection status on final failure
+                if attempt == self._retry_count - 1 and self._is_connected:
                     self._is_connected = False
                     self.connection_status_changed.emit(False)
+                    self.start_recovery_monitoring()
 
         raise APIError(
             f"Request failed after {self._retry_count} attempts: {last_error}"

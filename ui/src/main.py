@@ -1,8 +1,10 @@
 """PySide6 application entry point.
 
 Main entry point for the Home Dashboard UI application.
+Includes memory optimization for long-running operation (2+ weeks).
 """
 
+import gc
 import logging
 import sys
 
@@ -54,6 +56,9 @@ class MainWindow(QMainWindow):
 
         # Start health check timer
         self._setup_health_check()
+
+        # Setup memory optimization for long-running operation
+        self._setup_memory_optimization()
 
     def _setup_window(self) -> None:
         """Configure the main window properties."""
@@ -152,6 +157,35 @@ class MainWindow(QMainWindow):
         # Initial health check
         QTimer.singleShot(1000, self._check_health)
 
+    def _setup_memory_optimization(self) -> None:
+        """Set up periodic memory optimization for long-running operation.
+
+        Runs garbage collection periodically to prevent memory buildup
+        during 2+ weeks of continuous operation.
+        """
+        # Memory cleanup every hour
+        self._gc_timer = QTimer(self)
+        self._gc_timer.timeout.connect(self._perform_memory_cleanup)
+        self._gc_timer.start(3600000)  # 1 hour in ms
+
+        logger.info("Memory optimization timer initialized")
+
+    def _perform_memory_cleanup(self) -> None:
+        """Perform periodic memory cleanup.
+
+        Runs garbage collection and logs memory status.
+        """
+        # Force garbage collection
+        gc.collect()
+
+        # Log memory stats if available
+        try:
+            import resource
+            memory_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+            logger.info(f"Memory cleanup: {memory_mb:.1f} MB")
+        except (ImportError, AttributeError):
+            logger.debug("Memory cleanup performed")
+
     def _check_health(self) -> None:
         """Perform health check against backend."""
         self._api_client.get_health_async(
@@ -200,6 +234,7 @@ class MainWindow(QMainWindow):
         """Handle window close."""
         logger.info("Application closing...")
         self._health_timer.stop()
+        self._gc_timer.stop()
         self._inactivity.stop()
         event.accept()
 

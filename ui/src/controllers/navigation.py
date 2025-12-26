@@ -5,7 +5,7 @@ for sub-100ms screen transitions on resource-constrained devices.
 """
 
 import logging
-from typing import Callable, Dict, List, Optional, Type
+from typing import Callable, Dict, List, Optional, Set, Type
 
 from PySide6.QtCore import QElapsedTimer, QObject, QTimer, Signal
 from PySide6.QtWidgets import QStackedWidget
@@ -63,12 +63,14 @@ class NavigationController(QObject):
         self._transition_timer = QElapsedTimer()
         self._last_transition_ms: float = 0.0
         self._view_change_callbacks: List[Callable[[str], None]] = []
+        self._protected_views: Set[str] = set()  # Views that require PIN
 
     def register_view(
         self,
         name: str,
         view_class: Type[BaseView],
         preload: bool = True,
+        protected: bool = False,
     ) -> None:
         """Register a view class for navigation.
 
@@ -76,11 +78,16 @@ class NavigationController(QObject):
             name: Unique name for the view.
             view_class: View class to instantiate.
             preload: If True, queue the view for preloading.
+            protected: If True, mark view as requiring PIN authentication.
         """
         if name in self._view_classes:
             logger.warning(f"View '{name}' already registered, replacing.")
 
         self._view_classes[name] = view_class
+
+        if protected:
+            self._protected_views.add(name)
+            logger.debug(f"Registered protected view: {name}")
 
         if preload:
             # Queue for deferred preloading to avoid blocking startup
@@ -316,3 +323,22 @@ class NavigationController(QObject):
     def loaded_view_count(self) -> int:
         """Get the number of loaded (instantiated) views."""
         return len(self._views)
+
+    def is_protected_view(self, name: str) -> bool:
+        """Check if a view requires PIN authentication.
+
+        Args:
+            name: Name of the view.
+
+        Returns:
+            True if view is protected, False otherwise.
+        """
+        return name in self._protected_views
+
+    def get_protected_views(self) -> Set[str]:
+        """Get the set of protected view names.
+
+        Returns:
+            Set of view names that require PIN.
+        """
+        return self._protected_views.copy()

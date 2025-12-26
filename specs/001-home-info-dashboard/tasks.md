@@ -265,18 +265,18 @@
 
 ### Backend Implementation for User Story 8
 
-- [ ] T100 [P] [US8] Create ProtectedViewConfig model in backend/src/models/protected_view.py
-- [ ] T101 [US8] Create PIN verification Pydantic schemas in backend/src/schemas/protected.py
-- [ ] T102 [US8] Implement PIN hashing with bcrypt in backend/src/services/pin_service.py
-- [ ] T103 [US8] Implement /api/protected/{viewName}/verify endpoint in backend/src/api/routes/protected.py
+- [X] T100 [P] [US8] Create ProtectedViewConfig model in backend/src/models/protected_view.py
+- [X] T101 [US8] Create PIN verification Pydantic schemas in backend/src/schemas/protected.py
+- [X] T102 [US8] Implement PIN hashing with bcrypt in backend/src/services/pin_service.py
+- [X] T103 [US8] Implement /api/protected/{viewName}/verify endpoint in backend/src/api/routes/protected.py
 
 ### UI Implementation for User Story 8
 
-- [ ] T104 [US8] Create PIN entry dialog component in ui/src/components/pin_dialog.py
-- [ ] T105 [US8] Implement protected view wrapper in ui/src/views/protected_view.py
-- [ ] T106 [US8] Add PIN verification flow before showing protected content in ui/src/views/protected_view.py
-- [ ] T107 [US8] Display error message on incorrect PIN (no lockout) in ui/src/components/pin_dialog.py
-- [ ] T108 [US8] Add protected view navigation integration in ui/src/controllers/navigation.py
+- [X] T104 [US8] Create PIN entry dialog component in ui/src/components/pin_dialog.py
+- [X] T105 [US8] Implement protected view wrapper in ui/src/views/protected_view.py
+- [X] T106 [US8] Add PIN verification flow before showing protected content in ui/src/views/protected_view.py
+- [X] T107 [US8] Display error message on incorrect PIN (no lockout) in ui/src/components/pin_dialog.py
+- [X] T108 [US8] Add protected view navigation integration in ui/src/controllers/navigation.py
 
 **Checkpoint**: Protected views require PIN entry, incorrect PIN shows error with retry
 
@@ -288,25 +288,25 @@
 
 ### Reliability & Error Handling
 
-- [ ] T109 Implement backend unavailable handling in UI (show cached data) in ui/src/services/api_client.py
-- [ ] T110 Add backend status indicator visibility across all views in ui/src/components/status_indicator.py
-- [ ] T111 Implement automatic recovery when backend reconnects in ui/src/services/api_client.py
-- [ ] T112 Add staleness indicators for all data types (3x update interval) in ui/src/services/data_cache.py
+- [X] T109 Implement backend unavailable handling in UI (show cached data) in ui/src/services/api_client.py
+- [X] T110 Add backend status indicator visibility across all views in ui/src/components/status_indicator.py
+- [X] T111 Implement automatic recovery when backend reconnects in ui/src/services/api_client.py
+- [X] T112 Add staleness indicators for all data types (3x update interval) in ui/src/services/data_cache.py
 
 ### Performance & Stability
 
-- [ ] T113 Ensure all network/IO operations run on QThreadPool in ui/src/services/api_client.py
-- [ ] T114 Add memory optimization for long-running operation (2+ weeks) in ui/src/main.py
-- [ ] T115 Implement graceful degradation on sensor failure in ui/src/services/presence.py
-- [ ] T116 Add structured logging for debugging in backend/src/logging_config.py and ui/src/logging_config.py
+- [X] T113 Ensure all network/IO operations run on QThreadPool in ui/src/services/api_client.py
+- [X] T114 Add memory optimization for long-running operation (2+ weeks) in ui/src/main.py
+- [X] T115 Implement graceful degradation on sensor failure in ui/src/services/presence.py
+- [X] T116 Add structured logging for debugging in backend/src/logging_config.py and ui/src/logging_config.py
 
 ### Deployment
 
-- [ ] T117 [P] Create backend systemd service file in backend/deploy/homedashboard-backend.service
-- [ ] T118 [P] Create UI systemd service file in ui/deploy/homedashboard-ui.service
-- [ ] T119 [P] Create backend README with setup instructions in backend/README.md
-- [ ] T120 [P] Create UI README with setup instructions in ui/README.md
-- [ ] T121 Validate quickstart.md instructions end-to-end in specs/001-home-info-dashboard/quickstart.md
+- [X] T117 [P] Create backend systemd service file in backend/deploy/homedashboard-backend.service
+- [X] T118 [P] Create UI systemd service file in ui/deploy/homedashboard-ui.service
+- [X] T119 [P] Create backend README with setup instructions in backend/README.md
+- [X] T120 [P] Create UI README with setup instructions in ui/README.md
+- [X] T121 Validate quickstart.md instructions end-to-end in specs/001-home-info-dashboard/quickstart.md
 
 ---
 

@@ -1,0 +1,39 @@
+[Unit]
+Description=Home Dashboard UI Display
+Documentation=https://github.com/your-repo/homedashboard
+After=graphical.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/opt/homedashboard/ui
+Environment="PATH=/opt/homedashboard/ui/venv/bin"
+Environment="PYTHONPATH=/opt/homedashboard/ui"
+Environment="DISPLAY=:0"
+Environment="QT_QPA_PLATFORM=eglfs"
+Environment="QSG_RENDER_LOOP=threaded"
+ExecStartPre=/bin/sleep 5
+ExecStart=/opt/homedashboard/ui/venv/bin/python -m src.main
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=10
+
+# Display permissions
+SupplementaryGroups=video input render
+
+# Security (limited for display access)
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ReadWritePaths=/var/cache/homedashboard
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=homedashboard-ui
+
+[Install]
+WantedBy=graphical.target

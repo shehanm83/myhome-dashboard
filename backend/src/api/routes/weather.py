@@ -57,6 +57,9 @@ async def get_weather_data(
     # Check if data is too stale (>2 hours) and try to refresh
     if weather_response:
         fetched_at = datetime.fromisoformat(weather_response["fetched_at"])
+        # Ensure timezone awareness (assume UTC if naive)
+        if fetched_at.tzinfo is None:
+            fetched_at = fetched_at.replace(tzinfo=timezone.utc)
         age_seconds = (datetime.now(timezone.utc) - fetched_at).total_seconds()
 
         if age_seconds > 7200:  # 2 hours
