@@ -131,31 +131,31 @@
 
 ### Backend Implementation for User Story 3
 
-- [ ] T046 [P] [US3] Create Event model in backend/src/models/event.py
-- [ ] T047 [P] [US3] Create Reminder model in backend/src/models/reminder.py
-- [ ] T048 [P] [US3] Create TemperatureReading model in backend/src/models/temperature.py
-- [ ] T049 [US3] Create Event Pydantic schemas in backend/src/schemas/event.py
-- [ ] T050 [US3] Create Reminder Pydantic schemas in backend/src/schemas/reminder.py
-- [ ] T051 [US3] Create Temperature Pydantic schemas in backend/src/schemas/temperature.py
-- [ ] T052 [US3] Implement Google Calendar sync service in backend/src/services/calendar_sync.py
-- [ ] T053 [US3] Implement OAuth2 flow for Google Calendar in backend/src/services/calendar_sync.py
-- [ ] T054 [US3] Implement incremental sync with syncToken in backend/src/services/calendar_sync.py
-- [ ] T055 [US3] Implement temperature sensor reading service in backend/src/services/temperature.py
-- [ ] T056 [US3] Implement /api/today endpoint in backend/src/api/routes/today.py
-- [ ] T057 [US3] Implement /api/temperature endpoint in backend/src/api/routes/temperature.py
-- [ ] T058 [US3] Implement /api/reminders endpoints (GET, POST, dismiss) in backend/src/api/routes/reminders.py
-- [ ] T059 [US3] Add background scheduler for calendar sync (5-10 min) in backend/src/services/scheduler.py
-- [ ] T060 [US3] Add background scheduler for temperature reading (15-30 sec) in backend/src/services/scheduler.py
+- [X] T046 [P] [US3] Create Event model in backend/src/models/event.py
+- [X] T047 [P] [US3] Create Reminder model in backend/src/models/reminder.py
+- [X] T048 [P] [US3] Create TemperatureReading model in backend/src/models/temperature.py
+- [X] T049 [US3] Create Event Pydantic schemas in backend/src/schemas/event.py
+- [X] T050 [US3] Create Reminder Pydantic schemas in backend/src/schemas/reminder.py
+- [X] T051 [US3] Create Temperature Pydantic schemas in backend/src/schemas/temperature.py
+- [X] T052 [US3] Implement Google Calendar sync service in backend/src/services/calendar_sync.py
+- [X] T053 [US3] Implement OAuth2 flow for Google Calendar in backend/src/services/calendar_sync.py
+- [X] T054 [US3] Implement incremental sync with syncToken in backend/src/services/calendar_sync.py
+- [X] T055 [US3] Implement temperature sensor reading service in backend/src/services/temperature.py
+- [X] T056 [US3] Implement /api/today endpoint in backend/src/api/routes/today.py
+- [X] T057 [US3] Implement /api/temperature endpoint in backend/src/api/routes/temperature.py
+- [X] T058 [US3] Implement /api/reminders endpoints (GET, POST, dismiss) in backend/src/api/routes/reminders.py
+- [X] T059 [US3] Add background scheduler for calendar sync (5-10 min) in backend/src/services/scheduler.py
+- [X] T060 [US3] Add background scheduler for temperature reading (15-30 sec) in backend/src/services/scheduler.py
 
 ### UI Implementation for User Story 3
 
-- [ ] T061 [US3] Implement Today View screen in ui/src/views/today_view.py
-- [ ] T062 [US3] Create event list component in ui/src/components/event_list.py
-- [ ] T063 [US3] Create reminder list component in ui/src/components/reminder_list.py
-- [ ] T064 [US3] Create temperature display component in ui/src/components/temperature_display.py
-- [ ] T065 [US3] Add periodic data refresh for Today View (event-driven updates) in ui/src/views/today_view.py
-- [ ] T066 [US3] Implement configurable display density (compact: 3-4, standard: 5-6 items) in ui/src/views/today_view.py
-- [ ] T067 [US3] Add stale data indicator (3x update interval threshold) in ui/src/views/today_view.py
+- [X] T061 [US3] Implement Today View screen in ui/src/views/today_view.py
+- [X] T062 [US3] Create event list component in ui/src/components/event_list.py
+- [X] T063 [US3] Create reminder list component in ui/src/components/reminder_list.py
+- [X] T064 [US3] Create temperature display component in ui/src/components/temperature_display.py
+- [X] T065 [US3] Add periodic data refresh for Today View (event-driven updates) in ui/src/views/today_view.py
+- [X] T066 [US3] Implement configurable display density (compact: 3-4, standard: 5-6 items) in ui/src/views/today_view.py
+- [X] T067 [US3] Add stale data indicator (3x update interval threshold) in ui/src/views/today_view.py
 
 **Checkpoint**: Today View shows calendar events, reminders, and room temperature
 

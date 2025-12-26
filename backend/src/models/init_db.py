@@ -13,7 +13,10 @@ from src.models.settings import DEFAULT_SETTINGS, SystemSettings
 
 # Import all models to ensure they are registered with Base.metadata
 # This is required for create_all to work correctly
+from src.models.event import Event  # noqa: F401
+from src.models.reminder import Reminder  # noqa: F401
 from src.models.settings import SystemSettings  # noqa: F811
+from src.models.temperature import TemperatureReading  # noqa: F401
 
 logger = logging.getLogger(__name__)
 

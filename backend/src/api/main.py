@@ -11,7 +11,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.middleware import setup_middleware
-from src.api.routes import health, settings
+from src.api.routes import health, reminders, settings, temperature, today
+from src.services.scheduler import get_scheduler, setup_default_tasks
 from src.database import get_db
 from src.models.init_db import init_db
 
@@ -35,10 +36,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     init_db()
     logger.info("Database initialized.")
 
+    # Setup and start background scheduler
+    scheduler = get_scheduler()
+    setup_default_tasks(scheduler)
+    await scheduler.start()
+    logger.info("Background scheduler started.")
+
     yield
 
     # Shutdown
     logger.info("Shutting down Home Dashboard Backend...")
+    await scheduler.stop()
+    logger.info("Background scheduler stopped.")
 
 
 def create_app() -> FastAPI:
@@ -72,6 +81,9 @@ def create_app() -> FastAPI:
     # Include routers with /api prefix
     app.include_router(health.router, prefix="/api")
     app.include_router(settings.router, prefix="/api")
+    app.include_router(today.router, prefix="/api")
+    app.include_router(temperature.router, prefix="/api")
+    app.include_router(reminders.router, prefix="/api")
 
     return app
 

@@ -21,6 +21,7 @@ from src.controllers.navigation import NavigationController
 from src.services.api_client import APIClient
 from src.services.data_cache import DataCache
 from src.views.clock_view import ClockView
+from src.views.today_view import TodayView
 from src.views.week_view import WeekView
 
 logger = logging.getLogger(__name__)
@@ -80,10 +81,11 @@ class MainWindow(QMainWindow):
 
         # Register views - preloading is deferred until after window is shown
         self._navigation.register_view("clock", ClockView, preload=True)
+        self._navigation.register_view("today", TodayView, preload=True)
         self._navigation.register_view("week", WeekView, preload=True)
 
         # Additional views registered when implemented:
-        # self._navigation.register_view("today", TodayView, preload=True)
+        # self._navigation.register_view("month", MonthView, preload=True)
         # self._navigation.register_view("weather", WeatherView, preload=True)
         # self._navigation.register_view("notes", NotesView, preload=True)
 
