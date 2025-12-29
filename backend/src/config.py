@@ -26,14 +26,6 @@ class DatabaseConfig(BaseModel):
     path: str = "./data/dashboard.db"
 
 
-class GoogleCalendarConfig(BaseModel):
-    """Google Calendar API configuration."""
-
-    credentials_file: str = "credentials.json"
-    token_file: str = "token.json"
-    sync_interval_minutes: int = 5
-
-
 class WeatherConfig(BaseModel):
     """Weather API configuration."""
 
@@ -54,7 +46,6 @@ class Settings(BaseSettings):
 
     server: ServerConfig = Field(default_factory=ServerConfig)
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
-    google_calendar: GoogleCalendarConfig = Field(default_factory=GoogleCalendarConfig)
     weather: WeatherConfig = Field(default_factory=WeatherConfig)
     temperature: TemperatureConfig = Field(default_factory=TemperatureConfig)
 

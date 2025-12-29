@@ -35,7 +35,7 @@ class NavigationController(QObject):
     user_activity = Signal()  # Emitted on navigation for inactivity tracking
 
     # Default view to show
-    DEFAULT_VIEW = "clock"
+    DEFAULT_VIEW = "today"
 
     # Performance target (milliseconds)
     TRANSITION_TARGET_MS = 100
@@ -268,7 +268,7 @@ class NavigationController(QObject):
         return False
 
     def go_home(self) -> bool:
-        """Navigate to the default home view (clock).
+        """Navigate to the default home view (today).
 
         Returns:
             True if navigation succeeded.

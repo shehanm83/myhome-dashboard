@@ -5,7 +5,7 @@ FastAPI backend service for the Home Information Dashboard.
 ## Overview
 
 This backend provides REST APIs for:
-- Calendar event synchronization (Google Calendar)
+- Calendar event management (local storage)
 - Weather data (Open-Meteo API)
 - Temperature sensor readings
 - Notes and reminders management
@@ -57,10 +57,9 @@ uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000
 
 Copy `config.example.yaml` to `config.yaml` and configure:
 
-- **database.url**: SQLite database path
-- **google_calendar**: OAuth credentials path
-- **location**: Latitude/longitude for weather
-- **temperature_sensor**: GPIO pin configuration
+- **database.path**: SQLite database path
+- **weather.latitude/longitude**: Location for weather data
+- **temperature_sensor**: Sensor configuration
 
 ## API Documentation
 
@@ -86,15 +85,6 @@ sudo systemctl start homedashboard-backend
 sudo systemctl status homedashboard-backend
 sudo journalctl -u homedashboard-backend -f
 ```
-
-## Google Calendar Setup
-
-1. Go to Google Cloud Console
-2. Create a new project
-3. Enable Google Calendar API
-4. Create OAuth 2.0 credentials (Desktop app)
-5. Download credentials.json to backend directory
-6. Run `python -m src.services.calendar_sync` for initial auth
 
 ## Directory Structure
 

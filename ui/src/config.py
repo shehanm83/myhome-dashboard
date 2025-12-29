@@ -64,7 +64,7 @@ class CacheConfig(BaseModel):
 class ThemeConfig(BaseModel):
     """Theme configuration."""
 
-    mode: str = "dark"  # "light" or "dark"
+    mode: str = "light"  # "light" or "dark"
 
 
 class Settings(BaseSettings):

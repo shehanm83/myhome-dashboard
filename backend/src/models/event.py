@@ -1,41 +1,41 @@
-"""Event model for calendar events synced from Google Calendar.
+"""Event model for calendar events.
 
-Stores calendar events with their sync metadata.
+Stores calendar events in the local database.
 """
 
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.models.base import Base, UUIDMixin, utc_now
+from src.models.base import Base, TimestampMixin, UUIDMixin, utc_now
 
 
-class Event(Base, UUIDMixin):
-    """Calendar event synced from Google Calendar.
+class Event(Base, UUIDMixin, TimestampMixin):
+    """Calendar event stored locally.
 
     Attributes:
         id: Internal unique identifier (UUID).
-        google_id: Google Calendar event ID.
         title: Event title/summary.
+        description: Optional event description.
         start_time: Event start time (UTC).
         end_time: Event end time (UTC).
         all_day: Whether this is an all-day event.
-        calendar_id: Source Google Calendar ID.
-        synced_at: Last sync timestamp.
+        location: Optional event location.
+        created_at: Creation timestamp (from TimestampMixin).
+        updated_at: Last update timestamp (from TimestampMixin).
     """
 
     __tablename__ = "events"
 
-    google_id: Mapped[str] = mapped_column(
-        String(255),
-        unique=True,
-        nullable=False,
-        index=True,
-    )
     title: Mapped[str] = mapped_column(
         String(500),
         nullable=False,
+    )
+    description: Mapped[Optional[str]] = mapped_column(
+        Text,
+        nullable=True,
     )
     start_time: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -51,15 +51,9 @@ class Event(Base, UUIDMixin):
         default=False,
         nullable=False,
     )
-    calendar_id: Mapped[str] = mapped_column(
-        String(255),
-        nullable=False,
-        index=True,
-    )
-    synced_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=utc_now,
-        nullable=False,
+    location: Mapped[Optional[str]] = mapped_column(
+        String(500),
+        nullable=True,
     )
 
     def __repr__(self) -> str:

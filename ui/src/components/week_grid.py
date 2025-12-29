@@ -145,7 +145,7 @@ class DayColumn(QWidget):
         # Fill with glass color
         bg_color = QColor(theme.glass.background_color)
         if self._is_today:
-            bg_color.setAlpha(theme.glass.background_opacity + 40)
+            bg_color.setAlpha(min(255, theme.glass.background_opacity + 40))
         else:
             bg_color.setAlpha(max(60, theme.glass.background_opacity - 40))
         painter.fillPath(path, bg_color)

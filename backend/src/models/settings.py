@@ -44,7 +44,6 @@ DEFAULT_SETTINGS = {
     "location_lon": ("", float),
     "night_mode_start": ("22:00", str),
     "night_mode_end": ("07:00", str),
-    "calendar_sync_token": ("", str),
 }
 
 

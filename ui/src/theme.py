@@ -64,42 +64,42 @@ class ThemeColors:
     glass: GlassStyle
 
 
-# Light Theme - Soft pastel gradient (purple/pink/blue)
+# Light Theme - Clean neutral light (grayscale with subtle accents)
 LIGHT_THEME = ThemeColors(
-    # Backgrounds - soft pastel gradient
-    background_primary="#e0d4f7",  # Light lavender
-    background_secondary="#d4e7f7",  # Light sky blue
-    background_tertiary="#f5f5f7",  # Off-white
+    # Backgrounds - very light neutral gradient
+    background_primary="#f2f2f4",
+    background_secondary="#e8e8ea",
+    background_tertiary="#ffffff",
 
     # Text - dark for contrast
-    text_primary="#1a1a2e",  # Near black
-    text_secondary="#4a4a6a",  # Dark gray
-    text_muted="#7a7a9a",  # Medium gray
-    text_inverse="#ffffff",  # White
+    text_primary="#081830",  # Deep navy (seen in reference)
+    text_secondary="#3f4a57",
+    text_muted="#7a8593",
+    text_inverse="#ffffff",
 
-    # Accents - vibrant colors
-    accent_primary="#7c5ce7",  # Purple
-    accent_secondary="#4a90d9",  # Blue
-    accent_success="#00c853",  # Green
-    accent_warning="#ffab00",  # Amber
-    accent_error="#ff5252",  # Red
+    # Accents - minimal, reference-like
+    accent_primary="#50b090",  # teal accent
+    accent_secondary="#ffcb00",  # warm yellow accent
+    accent_success="#2ecc71",
+    accent_warning="#ffb300",
+    accent_error="#e74c3c",
 
     # Special
-    card_background="rgba(255, 255, 255, 0.75)",
-    nav_background="rgba(255, 255, 255, 0.85)",
-    separator_color="rgba(0, 0, 0, 0.1)",
+    card_background="rgba(255, 255, 255, 0.85)",
+    nav_background="rgba(255, 255, 255, 0.9)",
+    separator_color="rgba(8, 24, 48, 0.10)",
 
-    # Glass effect - white frosted glass
+    # Glass effect - subtle frosted white
     glass=GlassStyle(
         background_color="#ffffff",
-        background_opacity=200,  # ~78% opacity
+        background_opacity=220,
         blur_radius=20,
-        border_color="rgba(255, 255, 255, 0.9)",
+        border_color="rgba(8, 24, 48, 0.10)",
         border_width=1,
-        corner_radius=20,
-        shadow_blur=25,
+        corner_radius=18,
+        shadow_blur=22,
         shadow_offset_y=8,
-        shadow_color="rgba(0, 0, 0, 0.15)",
+        shadow_color="rgba(8, 24, 48, 0.18)",
     ),
 )
 

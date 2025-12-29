@@ -59,46 +59,26 @@ Start with PySide6 targeting Pi Zero 2 W (ARMv8 64-bit). Have PyQt5 as fallback 
 
 ---
 
-## 2. Google Calendar API Integration
+## 2. Calendar Storage
 
-### Decision: User OAuth 2.0 with google-api-python-client
+### Decision: Local SQLite storage with CRUD API
 
-### Rationale
-- Service accounts cannot access personal `@gmail.com` calendars
-- User OAuth works with family members' personal calendars
-- Official library is well-maintained with built-in retry logic
-- Free tier: 1,000,000 queries/day (far exceeds ~150-300 calls needed)
+### Rationale (Updated 2025-12-26)
+The original plan to use Google Calendar was replaced with local calendar storage for the following reasons:
+- Simpler architecture without external dependencies
+- No OAuth setup required
+- Full control over calendar data
+- Works offline without internet connectivity
+- No API rate limits or service disruptions
 
-### Alternatives Considered
-| Library | Status | Recommendation |
-|---------|--------|----------------|
-| google-api-python-client | Official, active | **Use this** |
-| gcsa | Community, wrapper | Avoid for production |
+### Implementation
+- Events stored in local SQLite database
+- Full CRUD REST API for event management (`/api/events`)
+- Events include: title, description, start_time, end_time, all_day, location
+- Timestamps (created_at, updated_at) for tracking changes
 
-### Implementation Pattern
-```python
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-
-# Use incremental sync with syncToken
-def sync_calendar(service, calendar_id, sync_token=None):
-    params = {'calendarId': calendar_id, 'singleEvents': True}
-    if sync_token:
-        params['syncToken'] = sync_token
-    else:
-        params['timeMin'] = datetime.utcnow().isoformat() + 'Z'
-
-    response = service.events().list(**params).execute()
-    return response.get('items', []), response.get('nextSyncToken')
-```
-
-### Error Handling
-- Use exponential backoff for 403/429/5xx errors
-- Handle 410 (syncToken expired) with full resync
-- Add 25% jitter to polling interval to prevent burst traffic
-
-### Recommendation
-Use `google-api-python-client` with User OAuth 2.0, incremental sync via syncToken, and 5-minute polling interval with jitter.
+### Previous Decision (Deprecated)
+~~Google Calendar with User OAuth 2.0 via google-api-python-client~~
 
 ---
 

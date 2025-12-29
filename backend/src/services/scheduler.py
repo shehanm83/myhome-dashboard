@@ -1,8 +1,8 @@
 """Background task scheduler for periodic operations.
 
 Handles scheduling of:
-- Google Calendar sync (5-10 minute intervals)
 - Temperature readings (15-30 second intervals)
+- Weather sync (30-60 minute intervals)
 - Data cleanup tasks
 """
 
@@ -11,8 +11,8 @@ import logging
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
+from src.config import get_settings
 from src.database import get_db_context
-from src.services.calendar_sync import CalendarSyncService, get_sync_interval_with_jitter
 from src.services.temperature import TemperatureService
 from src.services.weather_sync import WeatherSyncService
 
@@ -163,31 +163,6 @@ def get_scheduler() -> BackgroundScheduler:
     return _scheduler
 
 
-def sync_calendar_task() -> None:
-    """Background task to sync Google Calendar.
-
-    Uses database context manager for session management.
-    """
-    with get_db_context() as db:
-        service = CalendarSyncService(db)
-
-        if not service.is_authenticated:
-            logger.warning("Google Calendar not authenticated, skipping sync")
-            return
-
-        try:
-            results = service.sync_calendar()
-            logger.info(
-                f"Calendar sync: {results['synced']} synced, "
-                f"{results['deleted']} deleted"
-            )
-            if results["errors"]:
-                for error in results["errors"]:
-                    logger.error(f"Calendar sync error: {error}")
-        except Exception as e:
-            logger.error(f"Calendar sync task failed: {e}")
-
-
 def record_temperature_task() -> None:
     """Background task to record temperature readings.
 
@@ -229,7 +204,12 @@ def sync_weather_task() -> None:
     Fetches current weather and 5-day forecast every 30-60 minutes.
     """
     with get_db_context() as db:
-        service = WeatherSyncService(db)
+        settings = get_settings()
+        service = WeatherSyncService(
+            db,
+            latitude=settings.weather.latitude,
+            longitude=settings.weather.longitude,
+        )
 
         try:
             weather = service.sync_weather()
@@ -252,15 +232,6 @@ def setup_default_tasks(scheduler: BackgroundScheduler) -> None:
     Args:
         scheduler: BackgroundScheduler instance to configure.
     """
-    # Calendar sync: every 5 minutes with jitter
-    calendar_task = SchedulerTask(
-        name="calendar_sync",
-        func=sync_calendar_task,
-        interval_seconds=300,  # 5 minutes base
-        jitter_func=lambda: get_sync_interval_with_jitter(5),
-    )
-    scheduler.add_task(calendar_task)
-
     # Temperature recording: every 30 seconds
     temperature_task = SchedulerTask(
         name="temperature_record",

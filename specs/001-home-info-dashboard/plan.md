@@ -1,18 +1,18 @@
 # Implementation Plan: Home Information Dashboard
 
-**Branch**: `001-home-info-dashboard` | **Date**: 2025-12-25 | **Spec**: [spec.md](./spec.md)
+**Branch**: `001-home-info-dashboard` | **Date**: 2025-12-26 | **Spec**: [spec.md](./spec.md)
 **Input**: Feature specification from `/specs/001-home-info-dashboard/spec.md`
 
 ## Summary
 
-Build a dedicated, always-on living-area display system with two components: a UI display device (Raspberry Pi Zero W) showing calendar, reminders, memos, weather, and environmental data with an always-visible clock, and a backend service device (Raspberry Pi 4) providing data aggregation from Google Calendar, weather APIs, and sensors. The system prioritizes stability, smooth rendering, and appliance-like reliability over feature density.
+Build a dedicated, always-on living-area display system with two components: a UI display device (Raspberry Pi Zero W) showing calendar, reminders, memos, weather, and environmental data with an always-visible clock, and a backend service device (Raspberry Pi 4) providing local calendar storage, weather data from Open-Meteo API, and sensor readings. The system prioritizes stability, smooth rendering, and appliance-like reliability over feature density.
 
 ## Technical Context
 
 **Language/Version**: Python 3.11 (both UI and backend)
 **Primary Dependencies**:
 - UI: PySide6 (Qt6 for Python), requests
-- Backend: FastAPI, SQLite, google-api-python-client, httpx
+- Backend: FastAPI, SQLite, httpx
 **Storage**: SQLite (backend), local cache files (UI)
 **Testing**: pytest with pytest-qt (UI), pytest with httpx test client (backend)
 **Target Platform**:
@@ -29,7 +29,7 @@ Build a dedicated, always-on living-area display system with two components: a U
 - Always-on 24/7 operation
 - No visible jitter or flicker
 - Must run 2+ weeks without restart
-**Scale/Scope**: Single household, 7 screens, ~150-300 API calls/day to Google Calendar
+**Scale/Scope**: Single household, 7 screens, local calendar storage
 
 ## Constitution Check
 
@@ -70,12 +70,12 @@ backend/
 │   │   ├── weather.py
 │   │   └── settings.py
 │   ├── services/        # Business logic
-│   │   ├── calendar_sync.py    # Google Calendar integration
 │   │   ├── weather_sync.py     # Weather API integration
 │   │   ├── temperature.py      # Sensor reading service
-│   │   └── cache.py            # Data caching logic
+│   │   └── scheduler.py        # Background task scheduler
 │   ├── api/             # FastAPI routes
 │   │   ├── routes/
+│   │   │   ├── events.py
 │   │   │   ├── today.py
 │   │   │   ├── week.py
 │   │   │   ├── month.py

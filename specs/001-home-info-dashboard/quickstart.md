@@ -1,14 +1,14 @@
 # Quickstart Guide: Home Information Dashboard
 
 **Feature Branch**: `001-home-info-dashboard`
-**Date**: 2025-12-25
+**Date**: 2025-12-26
 
 ---
 
 ## Overview
 
 The Home Information Dashboard (HID) is a two-device system:
-1. **Backend (Pi 4)**: Aggregates data from Google Calendar, weather API, and sensors
+1. **Backend (Pi 4)**: Manages calendar events, weather data (Open-Meteo API), and sensor readings
 2. **UI (Pi Zero W)**: Displays information on a touchscreen in kiosk mode
 
 ---
@@ -27,10 +27,6 @@ The Home Information Dashboard (HID) is a two-device system:
 - Raspberry Pi OS Bookworm (64-bit for Pi 4, 32-bit Lite for Pi Zero)
 - Python 3.11+
 - Git
-
-### Accounts & API Access
-- Google Cloud project with Calendar API enabled
-- OAuth 2.0 credentials (Desktop app type)
 
 ---
 
@@ -68,23 +64,23 @@ server:
   host: 0.0.0.0
   port: 8000
 
-google_calendar:
-  credentials_file: credentials.json
-  token_file: token.json
-
 weather:
   latitude: 37.7749
   longitude: -122.4194
+  sync_interval_minutes: 30
 
 database:
   path: ./data/dashboard.db
+
+temperature:
+  sensor_id: room1
+  read_interval_seconds: 15
 ```
 
-**Setup Google Calendar OAuth:**
-1. Place `credentials.json` from Google Cloud Console in `backend/`
-2. Run: `python -m src.services.calendar_sync --setup`
-3. Complete OAuth flow in browser
-4. Token saved to `token.json`
+**Initialize Database:**
+```bash
+python -m src.models.init_db
+```
 
 **Start Backend:**
 ```bash

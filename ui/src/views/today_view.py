@@ -1,26 +1,25 @@
-"""Today View screen for displaying today's schedule and environment.
+"""Screenshot-style Today view.
 
-Shows today's calendar events, active reminders, and room temperature
-with configurable display density and automatic refresh.
+This view is intentionally designed to closely match ui-idea/weatherscn.jpg:
+- 3-column layout
+- Left: hero weather + weekly forecast
+- Middle: today's calendar
+- Right: analog clock (top) + spotify placeholder (bottom)
+
+The implementation uses custom widgets rather than reusing the older list/forecast components.
 """
 
 import logging
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
+from datetime import datetime, timezone
+from math import cos, pi, sin
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
-from PySide6.QtCore import QTimer, Signal
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import (
-    QFrame,
-    QHBoxLayout,
-    QLabel,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from src.components.event_list import EventList
-from src.components.reminder_list import ReminderList
-from src.components.temperature_display import TemperatureDisplay
+from src.components.weather_icon import WeatherIcon
 from src.services.api_client import APIClient
 from src.theme import ThemeManager
 from src.views.base_view import BaseView
@@ -28,308 +27,533 @@ from src.views.base_view import BaseView
 logger = logging.getLogger(__name__)
 
 
+WEATHER_BACKGROUNDS_DIR = (
+    Path(__file__).parent.parent.parent / "assets" / "weather" / "backgrounds"
+)
+
+
+class _Card(QFrame):
+    def __init__(
+        self,
+        background: str,
+        radius: int = 28,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("refCard")
+        self._radius = radius
+        self.set_background(background)
+
+    def set_background(self, background: str, background_image_path: Optional[Path] = None) -> None:
+        image_css = ""
+        if background_image_path and background_image_path.exists():
+            image_css = (
+                f"background-image: url({background_image_path.as_posix()});\n"
+                "background-position: center;\n"
+                "background-repeat: no-repeat;\n"
+                "background-origin: content;\n"
+            )
+
+        self.setStyleSheet(
+            f"""
+            QFrame#refCard {{
+                background-color: {background};
+                border-radius: {self._radius}px;
+                {image_css}
+            }}
+            """
+        )
+
+
+class _AnalogClockFace(QWidget):
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self._timer = QTimer(self)
+        self._timer.setInterval(1000)
+        self._timer.timeout.connect(self.update)
+        self._timer.start()
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        theme = ThemeManager.get_theme()
+
+        w = self.width()
+        h = self.height()
+        size = int(min(w, h) * 0.94)
+        cx, cy = w // 2, h // 2
+        r = max(10, size // 2)
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Modern face: clean fill + subtle border
+        painter.setBrush(QColor("#ffffff"))
+        painter.setPen(QPen(QColor("#d9d9d9"), 2))
+        painter.drawEllipse(cx - r, cy - r, r * 2, r * 2)
+
+        painter.setPen(QPen(QColor("#bdbdbd"), 2))
+        for i in range(60):
+            ang = (i / 60.0) * 2 * pi
+            outer = r - 10
+            inner = outer - (16 if i % 5 == 0 else 8)
+            x1 = cx + int(cos(ang - pi / 2) * inner)
+            y1 = cy + int(sin(ang - pi / 2) * inner)
+            x2 = cx + int(cos(ang - pi / 2) * outer)
+            y2 = cy + int(sin(ang - pi / 2) * outer)
+            painter.drawLine(x1, y1, x2, y2)
+
+        # Roman numerals
+        romans = [
+            "XII",
+            "I",
+            "II",
+            "III",
+            "IV",
+            "V",
+            "VI",
+            "VII",
+            "VIII",
+            "IX",
+            "X",
+            "XI",
+        ]
+        numeral_font = QFont("Segoe UI", max(10, int(r * 0.11)), QFont.Weight.DemiBold)
+        painter.setFont(numeral_font)
+        painter.setPen(QPen(QColor(theme.text_primary), 2))
+        for hour_index in range(12):
+            ang = (hour_index / 12.0) * 2 * pi
+            tx = cx + int(cos(ang - pi / 2) * (r * 0.78))
+            ty = cy + int(sin(ang - pi / 2) * (r * 0.78))
+            text = romans[hour_index]
+            # Center the text by drawing into a small rect
+            rect_w = int(r * 0.34)
+            rect_h = int(r * 0.22)
+            painter.drawText(
+                tx - rect_w // 2,
+                ty - rect_h // 2,
+                rect_w,
+                rect_h,
+                int(Qt.AlignmentFlag.AlignCenter),
+                text,
+            )
+
+        now = datetime.now()
+        sec = now.second
+        minute = now.minute + sec / 60.0
+        hour = (now.hour % 12) + minute / 60.0
+
+        def draw_hand(angle_frac: float, length: float, width: int, color: str) -> None:
+            ang = angle_frac * 2 * pi
+            x = cx + int(cos(ang - pi / 2) * (r * length))
+            y = cy + int(sin(ang - pi / 2) * (r * length))
+            painter.setPen(
+                QPen(
+                    QColor(color),
+                    width,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                )
+            )
+            painter.drawLine(cx, cy, x, y)
+
+        # Dark hands + subtle accent second hand
+        draw_hand(hour / 12.0, 0.52, 6, theme.text_primary)
+        draw_hand(minute / 60.0, 0.74, 4, theme.text_primary)
+        draw_hand(sec / 60.0, 0.80, 2, "#ffcb00")
+
+        painter.setBrush(QColor("#ffcb00"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawEllipse(cx - 5, cy - 5, 10, 10)
+        painter.end()
+
+
+class _HeroWeatherCard(QWidget):
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._data: Optional[Dict[str, Any]] = None
+
+        self._card = _Card(background="#fcf38a", radius=34)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._card)
+
+        card_layout = QVBoxLayout(self._card)
+        card_layout.setContentsMargins(26, 24, 26, 24)
+        card_layout.setSpacing(14)
+
+        header = QHBoxLayout()
+        header.setSpacing(10)
+
+        self._location = QLabel("Weather")
+        self._location.setFont(QFont("Segoe UI", 14, QFont.Weight.DemiBold))
+        self._location.setStyleSheet("color: #081830;")
+        header.addWidget(self._location)
+
+        header.addStretch()
+
+        self._date = QLabel(datetime.now().strftime("%a, %d %b"))
+        self._date.setFont(QFont("Segoe UI", 11))
+        self._date.setStyleSheet("color: #081830;")
+        header.addWidget(self._date)
+
+        card_layout.addLayout(header)
+
+        middle = QHBoxLayout()
+        middle.setSpacing(14)
+
+        left_stack = QVBoxLayout()
+        left_stack.setSpacing(6)
+
+        self._temp = QLabel("--°")
+        self._temp.setFont(QFont("Segoe UI", 64, QFont.Weight.Bold))
+        self._temp.setStyleSheet("color: #081830;")
+        left_stack.addWidget(self._temp)
+
+        self._desc = QLabel("--")
+        self._desc.setFont(QFont("Segoe UI", 14))
+        self._desc.setStyleSheet("color: #081830;")
+        left_stack.addWidget(self._desc)
+
+        self._meta = QLabel("--")
+        self._meta.setFont(QFont("Segoe UI", 11))
+        self._meta.setStyleSheet("color: #081830;")
+        left_stack.addWidget(self._meta)
+
+        left_stack.addStretch()
+        middle.addLayout(left_stack, stretch=3)
+
+        self._icon = WeatherIcon(condition="unknown", size=168)
+        middle.addWidget(self._icon, stretch=2, alignment=Qt.AlignmentFlag.AlignRight)
+
+        card_layout.addLayout(middle, stretch=1)
+
+        self.setMinimumHeight(420)
+
+    def set_weather(self, current: Optional[Dict[str, Any]]) -> None:
+        self._data = current
+        if not current:
+            self._temp.setText("--°")
+            self._desc.setText("No data")
+            self._meta.setText("--")
+            self._icon.set_condition("unknown")
+            self._card.set_background("#fcf38a", WEATHER_BACKGROUNDS_DIR / "cloudy.svg")
+            return
+        t = current.get("temperature")
+        self._temp.setText(f"{t:.0f}°" if isinstance(t, (int, float)) else "--°")
+        condition = (current.get("condition") or "unknown")
+        self._icon.set_condition(str(condition))
+        self._desc.setText(current.get("condition_text") or str(condition).replace("_", " ").title())
+
+        # Decorative background image (generated in-repo SVGs)
+        cond = str(condition).lower()
+        bg = "clear.svg"
+        if any(k in cond for k in ("rain", "drizzle", "freezing_rain")):
+            bg = "rain.svg"
+        elif "snow" in cond:
+            bg = "snow.svg"
+        elif any(k in cond for k in ("overcast", "fog", "cloud")):
+            bg = "cloudy.svg"
+        self._card.set_background("#fcf38a", WEATHER_BACKGROUNDS_DIR / bg)
+
+        humidity = current.get("humidity")
+        wind = current.get("wind_speed")
+        parts: List[str] = []
+        if isinstance(humidity, int):
+            parts.append(f"Humidity {humidity}%")
+        if isinstance(wind, (int, float)):
+            parts.append(f"Wind {wind:.0f} km/h")
+        self._meta.setText("  •  ".join(parts) if parts else "")
+
+
+class _ForecastItem(QWidget):
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        self._day = QLabel("--")
+        self._day.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._day.setFont(QFont("Segoe UI", 11, QFont.Weight.DemiBold))
+        self._day.setStyleSheet("color: #081830;")
+        layout.addWidget(self._day)
+
+        self._icon = WeatherIcon(condition="unknown", size=44)
+        layout.addWidget(self._icon, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        self._temps = QLabel("-- / --")
+        self._temps.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._temps.setFont(QFont("Segoe UI", 10))
+        self._temps.setStyleSheet("color: #081830;")
+        layout.addWidget(self._temps)
+
+        self._cond = QLabel("--")
+        self._cond.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._cond.setWordWrap(True)
+        self._cond.setFont(QFont("Segoe UI", 9))
+        self._cond.setStyleSheet("color: #7a8593;")
+        layout.addWidget(self._cond)
+
+        self.setFixedWidth(96)
+
+    def set_data(self, day: str, condition: str, condition_text: str, tmax: Any, tmin: Any) -> None:
+        self._day.setText(day)
+        self._icon.set_condition(condition)
+        self._cond.setText(condition_text)
+
+        if isinstance(tmax, (int, float)) and isinstance(tmin, (int, float)):
+            self._temps.setText(f"{tmax:.0f}° / {tmin:.0f}°")
+        else:
+            self._temps.setText("-- / --")
+
+
+class _ForecastRow(QWidget):
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._card = _Card(background="#ffffff", radius=34)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._card)
+
+        self._container = QHBoxLayout(self._card)
+        self._container.setContentsMargins(18, 18, 18, 18)
+        self._container.setSpacing(12)
+
+        self._items: List[_ForecastItem] = []
+        for _ in range(5):
+            item = _ForecastItem()
+            self._items.append(item)
+            self._container.addWidget(item)
+
+        self.setMinimumHeight(160)
+
+    def set_forecast(self, forecast: List[Dict[str, Any]]) -> None:
+        for i in range(len(self._items)):
+            if i < len(forecast):
+                f = forecast[i]
+                date_str = (f.get("date") or "")
+                try:
+                    d = datetime.strptime(date_str, "%Y-%m-%d")
+                    day_label = d.strftime("%a")
+                except Exception:
+                    day_label = "--"
+
+                condition = str(f.get("condition") or "unknown")
+                condition_text = f.get("condition_text") or condition.replace("_", " ").title()
+                tmax = f.get("temp_max")
+                tmin = f.get("temp_min")
+                self._items[i].set_data(day_label, condition, str(condition_text), tmax, tmin)
+            else:
+                self._items[i].set_data("--", "unknown", "--", None, None)
+
+
+class _CalendarCard(QWidget):
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._card = _Card(background="#f3f3f3", radius=34)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._card)
+
+        card_layout = QVBoxLayout(self._card)
+        card_layout.setContentsMargins(26, 24, 26, 24)
+        card_layout.setSpacing(14)
+
+        title = QLabel("Today's Calendar")
+        title.setFont(QFont("Segoe UI", 16, QFont.Weight.DemiBold))
+        title.setStyleSheet("color: #081830;")
+        card_layout.addWidget(title)
+
+        self._list = QVBoxLayout()
+        self._list.setSpacing(10)
+        card_layout.addLayout(self._list)
+        card_layout.addStretch()
+
+        self._empty = QLabel("No events")
+        self._empty.setFont(QFont("Segoe UI", 12))
+        self._empty.setStyleSheet("color: #7a8593;")
+        self._list.addWidget(self._empty)
+
+        self.setMinimumHeight(580)
+
+    def set_events(self, events: List[Dict[str, Any]]) -> None:
+        # clear
+        while self._list.count():
+            item = self._list.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+        if not events:
+            self._empty = QLabel("No events")
+            self._empty.setFont(QFont("Segoe UI", 12))
+            self._empty.setStyleSheet("color: #7a8593;")
+            self._list.addWidget(self._empty)
+            return
+
+        for e in events[:8]:
+            row = QFrame()
+            row.setStyleSheet(
+                "QFrame { background-color: #ffffff; border-radius: 18px; }"
+            )
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(16, 12, 16, 12)
+            row_layout.setSpacing(12)
+
+            time = QLabel("--:--")
+            time.setFont(QFont("Segoe UI", 12, QFont.Weight.DemiBold))
+            time.setStyleSheet("color: #081830;")
+            start = e.get("start_time")
+            if isinstance(start, str) and len(start) >= 16:
+                time.setText(start[11:16])
+
+            title = QLabel(e.get("title") or "Untitled")
+            title.setFont(QFont("Segoe UI", 12))
+            title.setStyleSheet("color: #081830;")
+
+            row_layout.addWidget(time)
+            row_layout.addWidget(title, stretch=1)
+            self._list.addWidget(row)
+
+
+class _SpotifyCard(QWidget):
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._card = _Card(background="#ffffff", radius=34)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._card)
+
+        card_layout = QVBoxLayout(self._card)
+        card_layout.setContentsMargins(26, 24, 26, 24)
+        card_layout.setSpacing(8)
+
+        title = QLabel("Spotify")
+        title.setFont(QFont("Segoe UI", 16, QFont.Weight.DemiBold))
+        title.setStyleSheet("color: #081830;")
+        card_layout.addWidget(title)
+
+        sub = QLabel("Integration coming soon")
+        sub.setFont(QFont("Segoe UI", 12))
+        sub.setStyleSheet("color: #7a8593;")
+        card_layout.addWidget(sub)
+        card_layout.addStretch()
+
+        self.setMinimumHeight(260)
+
+
+class _ClockCard(QWidget):
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._card = _Card(background="#fdf4f7", radius=34)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._card)
+
+        card_layout = QVBoxLayout(self._card)
+        # Smaller padding so the face fills the card
+        card_layout.setContentsMargins(16, 16, 16, 16)
+        card_layout.setSpacing(0)
+
+        face = _AnalogClockFace()
+        face.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        card_layout.addWidget(face, stretch=1)
+
+        self.setMinimumHeight(340)
+
+
 class TodayView(BaseView):
-    """Today View screen.
-
-    Displays:
-    - Today's calendar events
-    - Active reminders
-    - Current room temperature
-
-    Features:
-    - Configurable display density (compact/standard)
-    - Automatic periodic data refresh
-    - Stale data indicators (3x update interval threshold)
-
-    Signals:
-        data_refreshed: Emitted when data is refreshed.
-        stale_data_detected: Emitted when stale data is detected.
-    """
-
     data_refreshed = Signal()
-    stale_data_detected = Signal(str)  # Data type that is stale
 
-    # View configuration
     VIEW_NAME = "today"
     SHOW_NAV_BAR = True
+    PAINT_GRADIENT_BACKGROUND = False
 
-    # Refresh interval in milliseconds (5 minutes)
     REFRESH_INTERVAL_MS = 300000
-
-    # Staleness threshold (3x refresh interval)
-    STALE_THRESHOLD_MS = 900000
 
     def __init__(
         self,
         api_client: Optional[APIClient] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
-        """Initialize the Today View.
-
-        Args:
-            api_client: API client for backend communication. If None, creates one.
-            parent: Parent widget.
-        """
         super().__init__(parent)
-
         self._api_client = api_client or APIClient()
-        self._display_density = "standard"
-        self._compact = False
         self._last_fetch_time: Optional[datetime] = None
-        self._is_stale = False
 
         self._setup_ui()
         self._setup_refresh_timer()
-        ThemeManager.on_theme_changed(self._on_theme_changed)
+
+        ThemeManager.on_theme_changed(lambda _t: self.update())
 
     def _setup_ui(self) -> None:
-        """Set up the Today View UI."""
-        theme = ThemeManager.get_theme()
+        # Replace the default content margins to match the reference density
+        self.content_layout.setContentsMargins(24, 22, 24, 22)
+        self.content_layout.setSpacing(18)
 
-        # Header with title and stale indicator
-        header_layout = QHBoxLayout()
-        header_layout.setSpacing(12)
-
-        self._title_label = QLabel("Today")
-        title_font = QFont()
-        title_font.setPointSize(24)
-        title_font.setBold(True)
-        self._title_label.setFont(title_font)
-        self._title_label.setStyleSheet(
-            f"color: {theme.text_primary}; background: transparent;"
+        # Solid background close to the screenshot
+        self.setStyleSheet(
+            "QWidget { background-color: #f1f1f2; }"
         )
-        header_layout.addWidget(self._title_label)
 
-        header_layout.addStretch()
+        row = QHBoxLayout()
+        row.setSpacing(18)
 
-        # Stale data indicator
-        self._stale_indicator = QLabel()
-        self._stale_indicator.setStyleSheet(
-            f"color: {theme.accent_warning}; font-style: italic; background: transparent;"
-        )
-        stale_font = QFont()
-        stale_font.setPointSize(10)
-        self._stale_indicator.setFont(stale_font)
-        self._stale_indicator.hide()
-        header_layout.addWidget(self._stale_indicator)
+        # Left column
+        left = QVBoxLayout()
+        left.setSpacing(18)
+        self._hero_weather = _HeroWeatherCard()
+        self._forecast = _ForecastRow()
+        left.addWidget(self._hero_weather, stretch=3)
+        left.addWidget(self._forecast, stretch=1)
+        row.addLayout(left, stretch=43)
 
-        # Last updated time
-        self._last_updated_label = QLabel()
-        self._last_updated_label.setStyleSheet(
-            f"color: {theme.text_muted}; background: transparent;"
-        )
-        updated_font = QFont()
-        updated_font.setPointSize(10)
-        self._last_updated_label.setFont(updated_font)
-        header_layout.addWidget(self._last_updated_label)
+        # Middle column
+        middle = QVBoxLayout()
+        middle.setSpacing(18)
+        self._calendar = _CalendarCard()
+        middle.addWidget(self._calendar)
+        row.addLayout(middle, stretch=22)
 
-        self.content_layout.addLayout(header_layout)
+        # Right column
+        right = QVBoxLayout()
+        right.setSpacing(18)
+        self._clock = _ClockCard()
+        self._spotify = _SpotifyCard()
+        right.addWidget(self._clock, stretch=1)
+        right.addWidget(self._spotify, stretch=1)
+        row.addLayout(right, stretch=35)
 
-        # Separator
-        self.content_layout.addWidget(self.create_separator())
-        self.content_layout.addSpacing(8)
-
-        # Main content area - horizontal split
-        content_split = QHBoxLayout()
-        content_split.setSpacing(16)
-
-        # Left column: Events and Reminders
-        left_column = QVBoxLayout()
-        left_column.setSpacing(16)
-
-        # Events list
-        self._event_list = EventList(compact=self._compact)
-        left_column.addWidget(self._event_list, stretch=2)
-
-        # Reminders list
-        self._reminder_list = ReminderList(compact=self._compact)
-        left_column.addWidget(self._reminder_list, stretch=1)
-
-        content_split.addLayout(left_column, stretch=2)
-
-        # Right column: Temperature
-        right_column = QVBoxLayout()
-        right_column.setSpacing(16)
-
-        self._temperature_display = TemperatureDisplay(compact=self._compact)
-        self._temperature_display.stale_state_changed.connect(
-            self._on_temperature_stale_changed
-        )
-        right_column.addWidget(self._temperature_display)
-        right_column.addStretch()
-
-        content_split.addLayout(right_column, stretch=1)
-
-        self.content_layout.addLayout(content_split, stretch=1)
+        self.content_layout.addLayout(row, stretch=1)
 
     def _setup_refresh_timer(self) -> None:
-        """Set up the periodic refresh timer."""
         self._refresh_timer = QTimer(self)
         self._refresh_timer.setInterval(self.REFRESH_INTERVAL_MS)
         self._refresh_timer.timeout.connect(self._refresh_data)
 
-        # Staleness check timer (every minute)
-        self._stale_check_timer = QTimer(self)
-        self._stale_check_timer.setInterval(60000)
-        self._stale_check_timer.timeout.connect(self._check_staleness)
-
-    def _on_theme_changed(self, theme) -> None:
-        """Handle theme changes."""
-        self._title_label.setStyleSheet(
-            f"color: {theme.text_primary}; background: transparent;"
-        )
-        self._stale_indicator.setStyleSheet(
-            f"color: {theme.accent_warning}; font-style: italic; background: transparent;"
-        )
-        self._last_updated_label.setStyleSheet(
-            f"color: {theme.text_muted}; background: transparent;"
-        )
-
     def on_activated(self) -> None:
-        """Handle view activation."""
-        logger.debug("TodayView activated")
         self.set_nav_bar_current_view(self.VIEW_NAME)
-
-        # Start refresh timer
         self._refresh_timer.start()
-        self._stale_check_timer.start()
-
-        # Refresh data immediately
         self._refresh_data()
 
     def on_deactivated(self) -> None:
-        """Handle view deactivation."""
-        logger.debug("TodayView deactivated")
-
-        # Stop refresh timer to save resources
         self._refresh_timer.stop()
-        self._stale_check_timer.stop()
 
     def _refresh_data(self) -> None:
-        """Refresh all data from the backend."""
-        logger.debug("Refreshing Today View data")
+        self._api_client.get_weather_async(
+            on_success=self._on_weather,
+            on_error=lambda e: logger.error(f"Today(weather) failed: {e}"),
+        )
         self._api_client.get_today_async(
-            density=self._display_density,
-            on_success=self._on_data_received,
-            on_error=self._on_data_error,
+            density="standard",
+            on_success=self._on_today,
+            on_error=lambda e: logger.error(f"Today(today) failed: {e}"),
         )
 
-    def _on_data_received(self, data: Dict[str, Any]) -> None:
-        """Handle received data from the backend.
+    def _on_weather(self, data: Dict[str, Any]) -> None:
+        self._hero_weather.set_weather(data.get("current"))
+        self._forecast.set_forecast(data.get("forecast", []))
 
-        Args:
-            data: Today response data.
-        """
-        logger.debug(f"Received Today data: {len(data.get('events', []))} events, "
-                    f"{len(data.get('reminders', []))} reminders")
-
-        # Update components
-        self._event_list.set_events(data.get("events", []))
-        self._reminder_list.set_reminders(data.get("reminders", []))
-        self._temperature_display.set_temperature(data.get("temperature"))
-
-        # Update last fetch time
+    def _on_today(self, data: Dict[str, Any]) -> None:
+        self._calendar.set_events(data.get("events", []))
         self._last_fetch_time = datetime.now(timezone.utc)
-        self._update_last_updated_label()
-
-        # Clear stale state
-        self._is_stale = False
-        self._stale_indicator.hide()
-
         self.data_refreshed.emit()
-
-    def _on_data_error(self, error: str) -> None:
-        """Handle data fetch error.
-
-        Args:
-            error: Error message.
-        """
-        logger.error(f"Failed to fetch Today data: {error}")
-        self._check_staleness()
-
-    def _check_staleness(self) -> None:
-        """Check if data is stale and update indicator."""
-        if self._last_fetch_time is None:
-            return
-
-        now = datetime.now(timezone.utc)
-        age = now - self._last_fetch_time
-        age_ms = age.total_seconds() * 1000
-
-        was_stale = self._is_stale
-        self._is_stale = age_ms > self.STALE_THRESHOLD_MS
-
-        if self._is_stale:
-            minutes = int(age.total_seconds() / 60)
-            self._stale_indicator.setText(f"(Data {minutes}m old)")
-            self._stale_indicator.show()
-
-            if not was_stale:
-                self.stale_data_detected.emit("today")
-        else:
-            self._stale_indicator.hide()
-
-        self._update_last_updated_label()
-
-    def _update_last_updated_label(self) -> None:
-        """Update the last updated time label."""
-        if self._last_fetch_time is None:
-            self._last_updated_label.setText("Never updated")
-            return
-
-        now = datetime.now(timezone.utc)
-        age = now - self._last_fetch_time
-        seconds = int(age.total_seconds())
-
-        if seconds < 60:
-            self._last_updated_label.setText("Updated just now")
-        elif seconds < 3600:
-            minutes = seconds // 60
-            self._last_updated_label.setText(f"Updated {minutes}m ago")
-        else:
-            hours = seconds // 3600
-            self._last_updated_label.setText(f"Updated {hours}h ago")
-
-    def _on_temperature_stale_changed(self, is_stale: bool) -> None:
-        """Handle temperature staleness change.
-
-        Args:
-            is_stale: Whether temperature is stale.
-        """
-        if is_stale:
-            self.stale_data_detected.emit("temperature")
-
-    def set_display_density(self, density: str) -> None:
-        """Set the display density mode.
-
-        Args:
-            density: Display density - 'compact' or 'standard'.
-        """
-        if density not in ("compact", "standard"):
-            logger.warning(f"Invalid display density: {density}")
-            return
-
-        self._display_density = density
-        self._compact = density == "compact"
-
-        # Update components
-        self._event_list.set_compact(self._compact)
-        self._reminder_list.set_compact(self._compact)
-        self._temperature_display.set_compact(self._compact)
-
-        # Refresh data with new density
-        self._refresh_data()
-
-    @property
-    def display_density(self) -> str:
-        """Get current display density."""
-        return self._display_density
-
-    @property
-    def is_data_stale(self) -> bool:
-        """Check if the data is stale."""
-        return self._is_stale
-
-    def force_refresh(self) -> None:
-        """Force an immediate data refresh."""
-        self._refresh_data()

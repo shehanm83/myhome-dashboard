@@ -1,7 +1,7 @@
 # Data Model: Home Information Dashboard
 
 **Feature Branch**: `001-home-info-dashboard`
-**Date**: 2025-12-25
+**Date**: 2025-12-26
 **Related Spec**: [spec.md](./spec.md)
 
 ---
@@ -17,13 +17,14 @@
 │  │    Event     │    │   Reminder   │    │         Note             │  │
 │  ├──────────────┤    ├──────────────┤    ├──────────────────────────┤  │
 │  │ id           │    │ id           │    │ id                       │  │
-│  │ google_id    │    │ message      │    │ content                  │  │
-│  │ title        │    │ due_at       │    │ color                    │  │
+│  │ title        │    │ message      │    │ content                  │  │
+│  │ description  │    │ due_at       │    │ color                    │  │
 │  │ start_time   │    │ is_active    │    │ position                 │  │
 │  │ end_time     │    │ created_at   │    │ created_at               │  │
 │  │ all_day      │    │ updated_at   │    │ updated_at               │  │
-│  │ calendar_id  │    └──────────────┘    └──────────────────────────┘  │
-│  │ synced_at    │                                                       │
+│  │ location     │    └──────────────┘    └──────────────────────────┘  │
+│  │ created_at   │                                                       │
+│  │ updated_at   │                                                       │
 │  └──────────────┘                                                       │
 │                                                                         │
 │  ┌──────────────────────────┐    ┌─────────────────────────────────┐   │
@@ -54,24 +55,25 @@
 
 ### Event
 
-Calendar event synced from Google Calendar.
+Calendar event stored locally in the system.
 
 | Field | Type | Constraints | Description |
 |-------|------|-------------|-------------|
 | id | UUID | PK | Internal unique identifier |
-| google_id | String(255) | Unique, Not Null | Google Calendar event ID |
 | title | String(500) | Not Null | Event title/summary |
+| description | Text | Nullable | Event description |
 | start_time | DateTime | Not Null | Event start (UTC) |
 | end_time | DateTime | Not Null | Event end (UTC) |
 | all_day | Boolean | Default: false | Whether all-day event |
-| calendar_id | String(255) | Not Null | Source Google Calendar ID |
-| synced_at | DateTime | Not Null | Last sync timestamp |
+| location | String(500) | Nullable | Event location |
+| created_at | DateTime | Not Null | Creation timestamp |
+| updated_at | DateTime | Not Null | Last update timestamp |
 
 **Validation Rules:**
 - `end_time` must be >= `start_time`
 - `title` must not be empty
 
-**State Transitions:** N/A (read-only from Google Calendar)
+**State Transitions:** N/A (full CRUD operations supported)
 
 ---
 
@@ -220,14 +222,13 @@ Key-value store for configurable settings.
 | `location_lon` | Decimal | | Weather location longitude |
 | `night_mode_start` | String | "22:00" | Night mode start time |
 | `night_mode_end` | String | "07:00" | Night mode end time |
-| `calendar_sync_token` | String | | Google Calendar sync token |
 
 ---
 
 ## Relationships
 
 ```
-Event ─────────────────── belongs to Calendar (via calendar_id)
+Event ─────────────────────── standalone
 
 Reminder ─────────────────── standalone
 

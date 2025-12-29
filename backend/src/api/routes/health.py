@@ -32,16 +32,6 @@ def check_database(db: Session) -> str:
         return "error"
 
 
-def check_google_calendar() -> str:
-    """Check Google Calendar API status.
-
-    Returns:
-        Status string: 'ok', 'error', or 'not_configured'.
-    """
-    # TODO: Implement actual check when calendar service is available
-    return "not_configured"
-
-
 def check_weather_api() -> str:
     """Check Weather API status.
 
@@ -78,7 +68,6 @@ async def get_health(
     """
     services = {
         "database": check_database(db),
-        "google_calendar": check_google_calendar(),
         "weather_api": check_weather_api(),
         "temperature_sensor": check_temperature_sensor(),
     }

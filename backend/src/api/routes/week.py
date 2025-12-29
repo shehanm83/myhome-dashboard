@@ -3,7 +3,7 @@
 Provides 7-day calendar overview with event titles.
 """
 
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -29,11 +29,11 @@ def get_week_boundaries(today: datetime) -> tuple[datetime, datetime]:
     # Find Monday of current week
     days_since_monday = today.weekday()
     week_start = today - timedelta(days=days_since_monday)
-    week_start = datetime.combine(week_start.date(), time.min, tzinfo=timezone.utc)
+    week_start = datetime.combine(week_start.date(), time.min)  # Local time
 
     # Find Sunday of current week
     week_end = week_start + timedelta(days=6)
-    week_end = datetime.combine(week_end.date(), time.max, tzinfo=timezone.utc)
+    week_end = datetime.combine(week_end.date(), time.max)  # Local time
 
     return week_start, week_end
 
@@ -60,7 +60,7 @@ async def get_week_data(
     Returns:
         WeekResponse with 7 days of events.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now()  # Use local time
     today_date = now.date()
 
     # Determine max events per day based on density

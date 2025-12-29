@@ -4,7 +4,7 @@ Provides month calendar grid with event indicators.
 """
 
 import calendar
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -31,10 +31,10 @@ def get_month_grid(year: int, month: int) -> list[list[datetime]]:
     Returns:
         List of weeks, each containing 7 date objects.
     """
-    # Get first day of month and how many days
-    first_day = datetime(year, month, 1, tzinfo=timezone.utc)
+    # Get first day of month and how many days (local time)
+    first_day = datetime(year, month, 1)
     _, num_days = calendar.monthrange(year, month)
-    last_day = datetime(year, month, num_days, tzinfo=timezone.utc)
+    last_day = datetime(year, month, num_days)
 
     # Find Monday before or on the first day of month
     days_since_monday = first_day.weekday()
@@ -84,7 +84,7 @@ async def get_month_data(
     Returns:
         MonthResponse with calendar grid and event indicators.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now()  # Use local time
     today_date = now.date()
 
     # Default to current month if not specified
@@ -99,9 +99,9 @@ async def get_month_data(
     # Generate calendar grid
     grid = get_month_grid(year, month)
 
-    # Get the date range for the entire grid (for event query)
-    grid_start = datetime.combine(grid[0][0].date(), time.min, tzinfo=timezone.utc)
-    grid_end = datetime.combine(grid[-1][-1].date(), time.max, tzinfo=timezone.utc)
+    # Get the date range for the entire grid (for event query, local time)
+    grid_start = datetime.combine(grid[0][0].date(), time.min)
+    grid_end = datetime.combine(grid[-1][-1].date(), time.max)
 
     # Query event counts per date
     event_counts = (

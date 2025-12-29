@@ -29,6 +29,20 @@ class ErrorResponse(BaseModel):
     )
 
 
+class MessageResponse(BaseModel):
+    """Simple message response schema."""
+
+    message: str = Field(..., description="Response message")
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "message": "Operation completed successfully",
+            }
+        }
+    )
+
+
 class HealthResponse(BaseModel):
     """Health check response schema."""
 
@@ -47,7 +61,6 @@ class HealthResponse(BaseModel):
                 "timestamp": "2025-12-26T10:00:00Z",
                 "services": {
                     "database": "ok",
-                    "google_calendar": "ok",
                     "weather_api": "ok",
                     "temperature_sensor": "not_connected",
                 },

@@ -73,12 +73,12 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 def sample_event_data() -> dict:
     """Sample event data for testing."""
     return {
-        "google_id": "test_event_123",
         "title": "Test Event",
+        "description": "A test event description",
         "start_time": "2025-12-26T10:00:00Z",
         "end_time": "2025-12-26T11:00:00Z",
         "all_day": False,
-        "calendar_id": "primary",
+        "location": "Test Location",
     }
 
 

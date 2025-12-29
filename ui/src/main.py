@@ -102,8 +102,8 @@ class MainWindow(QMainWindow):
 
         logger.info("Navigation controller initialized")
 
-        # Navigate to default view (clock) - this preloads clock immediately
-        self._navigation.navigate_to("clock")
+        # Navigate to default view (today) - this preloads today immediately
+        self._navigation.navigate_to("today")
 
     def _setup_inactivity_controller(self) -> None:
         """Set up the inactivity timeout controller."""
@@ -124,8 +124,8 @@ class MainWindow(QMainWindow):
         )
 
     def _on_inactivity_timeout(self) -> None:
-        """Handle inactivity timeout - return to clock view."""
-        logger.info("Inactivity timeout - returning to clock")
+        """Handle inactivity timeout - return to today view."""
+        logger.info("Inactivity timeout - returning to today")
         self._navigation.go_home()
 
     def _on_nav_view_changed(self, view_name: str) -> None:

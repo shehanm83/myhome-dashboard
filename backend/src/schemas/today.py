@@ -41,10 +41,13 @@ class TodayResponse(BaseModel):
                     {
                         "id": "123e4567-e89b-12d3-a456-426614174000",
                         "title": "Team Meeting",
+                        "description": "Weekly sync meeting",
                         "start_time": "2025-12-26T10:00:00Z",
                         "end_time": "2025-12-26T11:00:00Z",
                         "all_day": False,
-                        "calendar_id": "primary",
+                        "location": "Conference Room A",
+                        "created_at": "2025-12-25T12:00:00Z",
+                        "updated_at": "2025-12-25T12:00:00Z",
                     }
                 ],
                 "reminders": [

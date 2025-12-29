@@ -137,14 +137,14 @@
 - [X] T049 [US3] Create Event Pydantic schemas in backend/src/schemas/event.py
 - [X] T050 [US3] Create Reminder Pydantic schemas in backend/src/schemas/reminder.py
 - [X] T051 [US3] Create Temperature Pydantic schemas in backend/src/schemas/temperature.py
-- [X] T052 [US3] Implement Google Calendar sync service in backend/src/services/calendar_sync.py
-- [X] T053 [US3] Implement OAuth2 flow for Google Calendar in backend/src/services/calendar_sync.py
-- [X] T054 [US3] Implement incremental sync with syncToken in backend/src/services/calendar_sync.py
+- [X] T052 [US3] Implement local calendar event CRUD service in backend/src/api/routes/events.py
+- [X] T053 [US3] (Removed - Google Calendar replaced with local storage)
+- [X] T054 [US3] (Removed - Google Calendar replaced with local storage)
 - [X] T055 [US3] Implement temperature sensor reading service in backend/src/services/temperature.py
 - [X] T056 [US3] Implement /api/today endpoint in backend/src/api/routes/today.py
 - [X] T057 [US3] Implement /api/temperature endpoint in backend/src/api/routes/temperature.py
 - [X] T058 [US3] Implement /api/reminders endpoints (GET, POST, dismiss) in backend/src/api/routes/reminders.py
-- [X] T059 [US3] Add background scheduler for calendar sync (5-10 min) in backend/src/services/scheduler.py
+- [X] T059 [US3] (Removed - No calendar sync needed, events are local)
 - [X] T060 [US3] Add background scheduler for temperature reading (15-30 sec) in backend/src/services/scheduler.py
 
 ### UI Implementation for User Story 3

@@ -9,11 +9,6 @@ server:
 database:
   path: ./data/dashboard.db
 
-google_calendar:
-  credentials_file: credentials.json  # OAuth2 credentials from Google Cloud Console
-  token_file: token.json  # Generated after OAuth flow
-  sync_interval_minutes: 5
-
 weather:
   # Set your location for weather data (Open-Meteo API)
   latitude: 37.7749  # Example: San Francisco

@@ -6,7 +6,7 @@ Provides aggregated data for the Today View including:
 - Current temperature reading
 """
 
-from datetime import datetime, time, timezone
+from datetime import datetime, time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -46,14 +46,14 @@ async def get_today_data(
     Returns:
         TodayResponse with events, reminders, and temperature.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now()  # Use local time
 
     # Determine max items based on density
     max_items = 4 if density == "compact" else 6
 
-    # Get today's date boundaries
-    today_start = datetime.combine(now.date(), time.min, tzinfo=timezone.utc)
-    today_end = datetime.combine(now.date(), time.max, tzinfo=timezone.utc)
+    # Get today's date boundaries (local time, no timezone)
+    today_start = datetime.combine(now.date(), time.min)
+    today_end = datetime.combine(now.date(), time.max)
 
     # Fetch today's events
     events = (
@@ -85,10 +85,13 @@ async def get_today_data(
         EventSchema(
             id=e.id,
             title=e.title,
+            description=e.description,
             start_time=e.start_time,
             end_time=e.end_time,
             all_day=e.all_day,
-            calendar_id=e.calendar_id,
+            location=e.location,
+            created_at=e.created_at,
+            updated_at=e.updated_at,
         )
         for e in events
     ]
