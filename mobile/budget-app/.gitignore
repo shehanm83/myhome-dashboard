@@ -1,0 +1,44 @@
+# Budget App Config
+lib/config/config.dart
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# Flutter/Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+.metadata
+
+# Android
+android/.gradle/
+android/.idea/
+android/app/debug/
+android/app/profile/
+android/app/release/
+
+# iOS
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Pods/
+ios/.generated/
+ios/Flutter/App.framework
+ios/Flutter/flutter_export_environment.sh
+
+# MacOS
+macos/Flutter/ephemeral/
+
+# Coverage
+coverage/
+
+# Local storage
+*.db
+*.sqlite
+*.sqlite3

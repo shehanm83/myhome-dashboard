@@ -97,3 +97,35 @@ ui/.cache/
 # Raspberry Pi specific
 *.img
 *.iso
+
+# Flutter/Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+.metadata
+mobile/**/build/
+
+# Android
+mobile/**/android/.gradle/
+mobile/**/android/.idea/
+mobile/**/android/app/debug/
+mobile/**/android/app/profile/
+mobile/**/android/app/release/
+
+# iOS
+mobile/**/ios/.symlinks/
+mobile/**/ios/Flutter/Flutter.framework
+mobile/**/ios/Flutter/Flutter.podspec
+mobile/**/ios/Pods/
+mobile/**/ios/.generated/
+mobile/**/ios/Flutter/App.framework
+mobile/**/ios/Flutter/flutter_export_environment.sh
+
+# MacOS
+mobile/**/macos/Flutter/ephemeral/
+
+# Mobile app config
+mobile/**/lib/config/config.dart
