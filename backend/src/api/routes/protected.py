@@ -4,14 +4,16 @@ Endpoints for PIN verification and protected view access.
 """
 
 import logging
-from typing import Annotated
+from typing import Annotated, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from src.database import get_db
 from src.models.protected_view import ProtectedViewConfig
 from src.schemas.protected import (
+    LockoutResponse,
     ProtectedViewConfigResponse,
     SetPinRequest,
     VerifyPinRequest,
@@ -27,8 +29,14 @@ router = APIRouter(prefix="/protected", tags=["Protected Views"])
 @router.post(
     "/{view_name}/verify",
     response_model=VerifyPinResponse,
+    responses={
+        429: {
+            "model": LockoutResponse,
+            "description": "Too many failed attempts - locked out",
+        },
+    },
     summary="Verify PIN for protected view",
-    description="Verifies PIN to access a protected view. No lockout policy.",
+    description="Verifies PIN to access a protected view. Implements lockout after 5 failed attempts.",
 )
 async def verify_pin(
     view_name: Annotated[
@@ -40,8 +48,12 @@ async def verify_pin(
     ],
     request: VerifyPinRequest,
     db: Session = Depends(get_db),
-) -> VerifyPinResponse:
+) -> Union[VerifyPinResponse, JSONResponse]:
     """Verify PIN for accessing a protected view.
+
+    Implements lockout policy:
+    - After 5 consecutive failed attempts, view is locked for 5 minutes
+    - Returns 429 status with lockout info when locked
 
     Args:
         view_name: Name of the protected view to access.
@@ -49,7 +61,8 @@ async def verify_pin(
         db: Database session.
 
     Returns:
-        VerifyPinResponse indicating if PIN is valid.
+        VerifyPinResponse indicating if PIN is valid, or
+        LockoutResponse (429) if locked out.
 
     Raises:
         HTTPException: If view_name is invalid.
@@ -62,9 +75,33 @@ async def verify_pin(
         )
 
     pin_service = get_pin_service()
-    is_valid = pin_service.verify_view_pin(db, view_name, request.pin)
+    result = pin_service.verify_view_pin(db, view_name, request.pin)
 
-    return VerifyPinResponse(valid=is_valid)
+    # Handle lockout
+    if result.is_locked:
+        lockout_response = LockoutResponse(
+            locked=True,
+            locked_until=result.locked_until.isoformat() if result.locked_until else "",
+            remaining_seconds=result.remaining_seconds or 0,
+            message="Too many failed attempts. Try again in 5 minutes.",
+        )
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content=lockout_response.model_dump(),
+        )
+
+    # Return verification result
+    if result.valid:
+        return VerifyPinResponse(
+            valid=True,
+            message="PIN verified successfully",
+        )
+
+    return VerifyPinResponse(
+        valid=False,
+        remaining_attempts=result.remaining_attempts,
+        message=f"Invalid PIN. {result.remaining_attempts} attempts remaining.",
+    )
 
 
 @router.get(

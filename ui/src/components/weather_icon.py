@@ -12,7 +12,7 @@ from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 
-# Mapping from weather conditions to icon filenames
+# Mapping from weather conditions to icon filenames (daytime)
 CONDITION_ICONS: Dict[str, str] = {
     # Clear conditions
     "clear": "clear.svg",
@@ -56,7 +56,14 @@ CONDITION_ICONS: Dict[str, str] = {
     "unknown": "unknown.svg",
 }
 
-# Fallback emoji for missing icons
+# Night variants for conditions that look different at night
+NIGHT_CONDITION_ICONS: Dict[str, str] = {
+    "clear": "clear_night.svg",
+    "mainly_clear": "mainly_clear_night.svg",
+    "partly_cloudy": "partly_cloudy_night.svg",
+}
+
+# Fallback emoji for missing icons (daytime)
 FALLBACK_EMOJIS: Dict[str, str] = {
     "clear": "☀️",
     "mainly_clear": "🌤️",
@@ -71,6 +78,13 @@ FALLBACK_EMOJIS: Dict[str, str] = {
     "snow_heavy": "❄️",
     "thunderstorm": "⛈️",
     "unknown": "❓",
+}
+
+# Night fallback emojis
+NIGHT_FALLBACK_EMOJIS: Dict[str, str] = {
+    "clear": "🌙",
+    "mainly_clear": "🌙",
+    "partly_cloudy": "🌙",
 }
 
 # Get assets directory path (ui/assets/weather/)
@@ -92,6 +106,7 @@ class WeatherIcon(QWidget):
         self,
         condition: str = "unknown",
         size: int = 64,
+        is_day: bool = True,
         parent: Optional[QWidget] = None,
     ) -> None:
         """Initialize the weather icon.
@@ -99,14 +114,16 @@ class WeatherIcon(QWidget):
         Args:
             condition: Weather condition code.
             size: Icon size in pixels.
+            is_day: True for daytime, False for nighttime icons.
             parent: Parent widget.
         """
         super().__init__(parent)
         self._condition = condition
         self._size = size
+        self._is_day = is_day
 
         self._setup_ui()
-        self.set_condition(condition)
+        self.set_condition(condition, is_day)
 
     def _setup_ui(self) -> None:
         """Set up the widget layout."""
@@ -128,16 +145,23 @@ class WeatherIcon(QWidget):
         self._fallback_label.hide()
         layout.addWidget(self._fallback_label)
 
-    def set_condition(self, condition: str) -> None:
+    def set_condition(self, condition: str, is_day: bool = True) -> None:
         """Set the weather condition to display.
 
         Args:
             condition: Weather condition code (e.g., "clear", "rain").
+            is_day: True for daytime, False for nighttime icons.
         """
         self._condition = condition.lower()
+        self._is_day = is_day
 
         # Get icon filename for this condition
-        icon_name = CONDITION_ICONS.get(self._condition, "unknown.svg")
+        # Use night variant if available and it's nighttime
+        if not is_day and self._condition in NIGHT_CONDITION_ICONS:
+            icon_name = NIGHT_CONDITION_ICONS[self._condition]
+        else:
+            icon_name = CONDITION_ICONS.get(self._condition, "unknown.svg")
+
         icon_path = ASSETS_DIR / icon_name
 
         if icon_path.exists():
@@ -158,6 +182,10 @@ class WeatherIcon(QWidget):
         Returns:
             Emoji string for the weather condition.
         """
+        # Use night emoji if nighttime and available
+        if not self._is_day and self._condition in NIGHT_FALLBACK_EMOJIS:
+            return NIGHT_FALLBACK_EMOJIS[self._condition]
+
         # Try direct match first
         if self._condition in FALLBACK_EMOJIS:
             return FALLBACK_EMOJIS[self._condition]

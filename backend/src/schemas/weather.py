@@ -26,6 +26,9 @@ class CurrentWeather(BaseModel):
     wind_speed: Optional[float] = Field(
         default=None, ge=0, description="Wind speed in km/h"
     )
+    is_day: bool = Field(
+        default=True, description="True if daytime, False if nighttime"
+    )
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -35,6 +38,7 @@ class CurrentWeather(BaseModel):
                 "condition_text": "Partly Cloudy",
                 "humidity": 65,
                 "wind_speed": 12.3,
+                "is_day": True,
             }
         }
     )

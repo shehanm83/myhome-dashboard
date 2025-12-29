@@ -173,6 +173,7 @@ class NavigationBar(QWidget):
         ("month", "Month", "🗓"),
         ("weather", "Weather", "🌤"),
         ("notes", "Notes", "📝"),
+        ("budget", "Budget", "💰"),
     ]
 
     # Bar styling

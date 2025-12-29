@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
 
 from src.components.pin_dialog import PinDialog
 from src.services.api_client import APIClient
+from src.theme import ThemeManager
 from src.views.base_view import BaseView
 
 logger = logging.getLogger(__name__)
@@ -87,6 +88,8 @@ class ProtectedView(BaseView):
         Returns:
             Widget showing locked state.
         """
+        theme = ThemeManager.get_theme()
+
         lock_screen = QWidget()
         layout = QVBoxLayout(lock_screen)
         layout.setContentsMargins(40, 40, 40, 40)
@@ -101,13 +104,13 @@ class ProtectedView(BaseView):
         # Protected view name
         title = QLabel(f"Protected: {self._display_name}")
         title.setFont(self.create_title_font(24))
-        title.setStyleSheet(f"color: {self.TEXT_COLOR};")
+        title.setStyleSheet(f"color: {theme.text_primary};")
         layout.addWidget(title)
 
         # Instruction
         instruction = QLabel("Tap to enter PIN")
         instruction.setFont(self.create_body_font(16))
-        instruction.setStyleSheet(f"color: {self.ACCENT_COLOR};")
+        instruction.setStyleSheet(f"color: {theme.accent_primary};")
         layout.addWidget(instruction)
 
         layout.addStretch()
@@ -128,10 +131,13 @@ class ProtectedView(BaseView):
             self._show_pin_dialog()
 
     def on_deactivated(self) -> None:
-        """Handle view deactivation."""
-        # Optionally lock on deactivation (configurable)
-        # For now, keep verified state
-        pass
+        """Handle view deactivation - always lock the view.
+
+        Per specification, PIN is required every time the budget panel
+        is accessed. No session persistence.
+        """
+        # Always lock on deactivation - PIN required every access
+        self.lock()
 
     def mousePressEvent(self, event) -> None:
         """Handle mouse press to show PIN dialog."""
@@ -161,16 +167,26 @@ class ProtectedView(BaseView):
             self._pin_dialog.show_error("Configuration error")
             return
 
+        # Don't attempt verification if already locked
+        if self._pin_dialog and self._pin_dialog.is_locked:
+            return
+
         # Verify PIN with backend
         try:
             result = self._api_client.verify_pin(self._view_name, pin)
             if result and result.get("valid"):
                 self._on_verification_success()
             else:
-                self._on_verification_failure()
+                # Check for remaining attempts info
+                remaining = result.get("remaining_attempts") if result else None
+                self._on_verification_failure(remaining)
         except Exception as e:
-            logger.error(f"PIN verification error: {e}")
-            self._pin_dialog.show_error("Verification failed")
+            # Check if this is a lockout response (429)
+            if hasattr(e, "status_code") and e.status_code == 429:
+                self._handle_lockout_response(e)
+            else:
+                logger.error(f"PIN verification error: {e}")
+                self._pin_dialog.show_error("Verification failed")
 
     def _on_verification_success(self) -> None:
         """Handle successful PIN verification."""
@@ -183,6 +199,12 @@ class ProtectedView(BaseView):
         # Create content view if not exists
         if self._content_view is None:
             self._content_view = self._content_view_class()
+            # Pass API client to content view if it supports it
+            if hasattr(self._content_view, 'set_api_client') and self._api_client:
+                self._content_view.set_api_client(self._api_client)
+            # Forward navigation signals from content view
+            if hasattr(self._content_view, 'navigation_requested'):
+                self._content_view.navigation_requested.connect(self.navigation_requested.emit)
             self._content_layout_inner.addWidget(self._content_view)
 
         # Show content
@@ -195,11 +217,47 @@ class ProtectedView(BaseView):
         self.access_granted.emit()
         logger.info(f"Access granted to protected view: {self._view_name}")
 
-    def _on_verification_failure(self) -> None:
-        """Handle failed PIN verification."""
+    def _on_verification_failure(self, remaining_attempts: Optional[int] = None) -> None:
+        """Handle failed PIN verification.
+
+        Args:
+            remaining_attempts: Number of attempts remaining before lockout.
+        """
         if self._pin_dialog:
-            self._pin_dialog.show_error("Incorrect PIN")
+            if remaining_attempts is not None:
+                self._pin_dialog.show_remaining_attempts(remaining_attempts)
+            else:
+                self._pin_dialog.show_error("Incorrect PIN")
         logger.debug(f"Invalid PIN attempt for view: {self._view_name}")
+
+    def _handle_lockout_response(self, error: Exception) -> None:
+        """Handle 429 lockout response from API.
+
+        Args:
+            error: The API error containing lockout info.
+        """
+        # Try to extract remaining seconds from error message or response
+        remaining_seconds = 300  # Default 5 minutes
+
+        # The APIError includes the response text, try to parse it
+        try:
+            import json
+            error_str = str(error)
+            # Try to find JSON in error message
+            if "remaining_seconds" in error_str:
+                # Extract JSON from error string
+                start = error_str.find("{")
+                end = error_str.rfind("}") + 1
+                if start >= 0 and end > start:
+                    lockout_data = json.loads(error_str[start:end])
+                    remaining_seconds = lockout_data.get("remaining_seconds", 300)
+        except (json.JSONDecodeError, ValueError):
+            pass
+
+        if self._pin_dialog:
+            self._pin_dialog.show_lockout(remaining_seconds)
+
+        logger.warning(f"View {self._view_name} locked for {remaining_seconds} seconds")
 
     @Slot()
     def _on_pin_cancelled(self) -> None:

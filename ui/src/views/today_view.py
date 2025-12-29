@@ -242,19 +242,37 @@ class _HeroWeatherCard(QWidget):
         t = current.get("temperature")
         self._temp.setText(f"{t:.0f}°" if isinstance(t, (int, float)) else "--°")
         condition = (current.get("condition") or "unknown")
-        self._icon.set_condition(str(condition))
+        is_day = current.get("is_day", True)
+        self._icon.set_condition(str(condition), is_day)
         self._desc.setText(current.get("condition_text") or str(condition).replace("_", " ").title())
+
+        # Update text colors based on day/night
+        text_color = "#081830" if is_day else "#f0f0f0"
+        self._temp.setStyleSheet(f"color: {text_color};")
+        self._desc.setStyleSheet(f"color: {text_color};")
+        self._meta.setStyleSheet(f"color: {text_color};")
 
         # Decorative background image (generated in-repo SVGs)
         cond = str(condition).lower()
-        bg = "clear.svg"
+        # Use night variants and darker background when it's nighttime
+        if is_day:
+            bg = "clear.svg"
+            bg_color = "#fcf38a"  # Warm yellow for daytime
+        else:
+            bg = "clear_night.svg"
+            bg_color = "#1a1a3e"  # Dark blue for nighttime
+
         if any(k in cond for k in ("rain", "drizzle", "freezing_rain")):
             bg = "rain.svg"
+            bg_color = "#6b8ba4" if is_day else "#2d3a4a"
         elif "snow" in cond:
             bg = "snow.svg"
+            bg_color = "#e8f4f8" if is_day else "#3a4a5a"
         elif any(k in cond for k in ("overcast", "fog", "cloud")):
             bg = "cloudy.svg"
-        self._card.set_background("#fcf38a", WEATHER_BACKGROUNDS_DIR / bg)
+            bg_color = "#b8c6d4" if is_day else "#3a4a5a"
+
+        self._card.set_background(bg_color, WEATHER_BACKGROUNDS_DIR / bg)
 
         humidity = current.get("humidity")
         wind = current.get("wind_speed")

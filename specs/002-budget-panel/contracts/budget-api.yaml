@@ -1,0 +1,357 @@
+openapi: 3.1.0
+info:
+  title: Budget Panel API
+  description: API endpoints for the budget panel feature
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+
+tags:
+  - name: Budget
+    description: Budget data endpoints (read-only from dashboard)
+  - name: Protected Views
+    description: PIN verification endpoints (extended for lockout)
+
+paths:
+  /budget/summary:
+    get:
+      tags:
+        - Budget
+      summary: Get budget summary
+      description: |
+        Returns complete budget summary including:
+        - Current month allocations and spending for all categories
+        - Historical spending trends (last N months)
+        - Latest electricity bill and history
+        - Monthly totals for overview chart
+      operationId: getBudgetSummary
+      parameters:
+        - name: months
+          in: query
+          description: Number of months of history to include
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+            default: 5
+      responses:
+        '200':
+          description: Budget summary retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetSummaryResponse'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /budget/categories:
+    get:
+      tags:
+        - Budget
+      summary: Get budget categories
+      description: Returns all configured budget categories
+      operationId: getBudgetCategories
+      responses:
+        '200':
+          description: Categories retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BudgetCategory'
+
+  /protected/{view_name}/verify:
+    post:
+      tags:
+        - Protected Views
+      summary: Verify PIN for protected view
+      description: |
+        Verifies PIN to access a protected view.
+        Implements lockout after 5 consecutive failed attempts.
+        Extended response includes lockout information.
+      operationId: verifyPin
+      parameters:
+        - name: view_name
+          in: path
+          required: true
+          description: Name of the protected view
+          schema:
+            type: string
+            enum: [budget, private_notes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyPinRequest'
+      responses:
+        '200':
+          description: PIN verification result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyPinResponse'
+        '400':
+          description: Invalid view name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many failed attempts - locked out
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LockoutResponse'
+
+components:
+  schemas:
+    BudgetSummaryResponse:
+      type: object
+      required:
+        - current_month
+        - last_updated
+        - categories
+        - electricity
+        - monthly_totals
+      properties:
+        current_month:
+          type: string
+          format: date
+          description: Current month in YYYY-MM format
+          example: "2025-12"
+        last_updated:
+          type: string
+          format: date-time
+          description: Timestamp of last data update
+          example: "2025-12-29T21:45:00Z"
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategorySummary'
+        electricity:
+          $ref: '#/components/schemas/ElectricitySummary'
+        monthly_totals:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonthlyTotal'
+
+    CategorySummary:
+      type: object
+      required:
+        - name
+        - display_name
+        - icon
+        - allocation
+        - spent
+        - history
+      properties:
+        name:
+          type: string
+          description: Internal category identifier
+          example: "grocery"
+        display_name:
+          type: string
+          description: User-facing category name
+          example: "Grocery"
+        icon:
+          type: string
+          description: Icon identifier
+          example: "cart"
+        allocation:
+          type: number
+          format: decimal
+          description: Monthly allocation in SEK
+          example: 6000.00
+        spent:
+          type: number
+          format: decimal
+          description: Amount spent this month in SEK
+          example: 4200.00
+        history:
+          type: array
+          items:
+            type: number
+            format: decimal
+          description: Historical spending for last N months (oldest to newest)
+          example: [3800.00, 4100.00, 5200.00, 4500.00, 4200.00]
+
+    ElectricitySummary:
+      type: object
+      required:
+        - latest_bill
+        - history
+      properties:
+        latest_bill:
+          type: number
+          format: decimal
+          description: Most recent electricity bill in SEK
+          example: 1250.00
+        latest_month:
+          type: string
+          format: date
+          description: Month of latest bill in YYYY-MM format
+          example: "2025-12"
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ElectricityHistoryItem'
+          description: Historical electricity bills (oldest to newest)
+
+    ElectricityHistoryItem:
+      type: object
+      required:
+        - month
+        - amount
+      properties:
+        month:
+          type: string
+          format: date
+          description: Bill month in YYYY-MM format
+          example: "2025-08"
+        amount:
+          type: number
+          format: decimal
+          description: Bill amount in SEK
+          example: 1100.00
+        usage_kwh:
+          type: number
+          format: decimal
+          description: Energy usage in kWh (if available)
+          example: 285.5
+
+    MonthlyTotal:
+      type: object
+      required:
+        - month
+        - grocery
+        - entertainment
+        - eat_out
+        - total
+      properties:
+        month:
+          type: string
+          format: date
+          description: Month in YYYY-MM format
+          example: "2025-08"
+        grocery:
+          type: number
+          format: decimal
+          description: Grocery spending
+          example: 3800.00
+        entertainment:
+          type: number
+          format: decimal
+          description: Entertainment spending
+          example: 1100.00
+        eat_out:
+          type: number
+          format: decimal
+          description: Eat out spending
+          example: 2500.00
+        total:
+          type: number
+          format: decimal
+          description: Total spending across all categories
+          example: 7400.00
+
+    BudgetCategory:
+      type: object
+      required:
+        - id
+        - name
+        - display_name
+        - icon
+        - sort_order
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier
+        name:
+          type: string
+          description: Internal name
+          example: "grocery"
+        display_name:
+          type: string
+          description: User-facing name
+          example: "Grocery"
+        icon:
+          type: string
+          description: Icon identifier
+          example: "cart"
+        sort_order:
+          type: integer
+          description: Display order
+          example: 1
+
+    VerifyPinRequest:
+      type: object
+      required:
+        - pin
+      properties:
+        pin:
+          type: string
+          description: PIN code (4-6 digits)
+          pattern: '^\d{4,6}$'
+          example: "1234"
+
+    VerifyPinResponse:
+      type: object
+      required:
+        - valid
+      properties:
+        valid:
+          type: boolean
+          description: Whether the PIN is correct
+        remaining_attempts:
+          type: integer
+          description: Remaining attempts before lockout (only on failure)
+          example: 4
+        message:
+          type: string
+          description: Human-readable message
+          example: "PIN verified successfully"
+
+    LockoutResponse:
+      type: object
+      required:
+        - locked
+        - locked_until
+        - remaining_seconds
+      properties:
+        locked:
+          type: boolean
+          description: Always true for lockout response
+          example: true
+        locked_until:
+          type: string
+          format: date-time
+          description: When the lockout expires
+          example: "2025-12-29T22:00:00Z"
+        remaining_seconds:
+          type: integer
+          description: Seconds until lockout expires
+          example: 287
+        message:
+          type: string
+          description: Human-readable lockout message
+          example: "Too many failed attempts. Try again in 5 minutes."
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message
+          example: "Invalid view name: unknown"

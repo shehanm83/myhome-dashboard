@@ -23,9 +23,11 @@ from src.controllers.navigation import NavigationController
 from src.services.api_client import APIClient
 from src.services.data_cache import DataCache
 from src.theme import ThemeManager, ThemeMode
+from src.views.budget_view import BudgetView
 from src.views.clock_view import ClockView
 from src.views.month_view import MonthView
 from src.views.notes_view import NotesView
+from src.views.protected_view import ProtectedView
 from src.views.today_view import TodayView
 from src.views.weather_view import WeatherView
 from src.views.week_view import WeekView
@@ -97,6 +99,9 @@ class MainWindow(QMainWindow):
         self._navigation.register_view("weather", WeatherView, preload=True)
         self._navigation.register_view("notes", NotesView, preload=True)
 
+        # Register protected budget view with factory
+        self._register_protected_budget_view()
+
         # Add callback to update nav bar on view changes
         self._navigation.add_view_change_callback(self._on_nav_view_changed)
 
@@ -104,6 +109,38 @@ class MainWindow(QMainWindow):
 
         # Navigate to default view (today) - this preloads today immediately
         self._navigation.navigate_to("today")
+
+    def _register_protected_budget_view(self) -> None:
+        """Register the budget view wrapped in PIN protection."""
+
+        def create_budget_protected_view():
+            """Factory function for creating protected budget view."""
+            protected_view = ProtectedView(
+                view_name="budget",
+                display_name="Budget",
+                content_view_class=BudgetView,
+                api_client=self._api_client,
+            )
+            # Pass API client to content view when it's created
+            protected_view.access_granted.connect(
+                lambda: self._configure_budget_view(protected_view)
+            )
+            return protected_view
+
+        self._navigation.register_view(
+            "budget",
+            create_budget_protected_view,
+            preload=False,
+        )
+
+    def _configure_budget_view(self, protected_view: ProtectedView) -> None:
+        """Configure the budget view after PIN verification.
+
+        Args:
+            protected_view: The protected view wrapper.
+        """
+        if protected_view.content_view:
+            protected_view.content_view.set_api_client(self._api_client)
 
     def _setup_inactivity_controller(self) -> None:
         """Set up the inactivity timeout controller."""

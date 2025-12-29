@@ -5,7 +5,7 @@ Stores current weather and forecast data from Open-Meteo API.
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Numeric, String, Text
+from sqlalchemy import Boolean, DateTime, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.models.base import Base, UUIDMixin, utc_now
@@ -50,6 +50,11 @@ class WeatherData(Base, UUIDMixin):
     current_wind_speed: Mapped[float] = mapped_column(
         Numeric(5, 2),
         nullable=True,
+    )
+    is_day: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=True,
+        default=True,
     )
     forecast_json: Mapped[str] = mapped_column(
         Text,

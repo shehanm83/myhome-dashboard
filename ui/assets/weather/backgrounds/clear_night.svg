@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+  <defs>
+    <radialGradient id="moon" cx="35%" cy="28%" r="25%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="60%" stop-color="#fffef0" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Moon glow -->
+  <circle cx="420" cy="200" r="150" fill="url(#moon)"/>
+  <!-- Moon body - crescent effect -->
+  <circle cx="400" cy="190" r="70" fill="#fffef0" fill-opacity="0.85"/>
+  <circle cx="430" cy="175" r="60" fill="#1a1a3e" fill-opacity="0.9"/>
+  <!-- Stars -->
+  <g fill="#ffffff" fill-opacity="0.7">
+    <circle cx="150" cy="120" r="3"/>
+    <circle cx="280" cy="80" r="2"/>
+    <circle cx="600" cy="150" r="3"/>
+    <circle cx="750" cy="100" r="2.5"/>
+    <circle cx="900" cy="180" r="2"/>
+    <circle cx="1050" cy="120" r="3"/>
+    <circle cx="180" cy="280" r="2"/>
+    <circle cx="850" cy="250" r="2.5"/>
+    <circle cx="1100" cy="300" r="2"/>
+  </g>
+  <!-- Faint clouds -->
+  <g fill="#ffffff" fill-opacity="0.15">
+    <path d="M790 420c-58 0-105 34-116 80-6-1-13-2-20-2-48 0-88 26-103 62h360c46 0 83-29 83-66 0-36-37-64-84-64-6 0-13 0-20 1-15-40-55-71-100-71z"/>
+    <path d="M340 470c-45 0-82 25-90 60-5-1-11-1-17-1-38 0-70 19-82 46h270c35 0 64-22 64-49 0-28-29-50-66-50-5 0-10 0-14 1-12-30-39-57-65-57z"/>
+  </g>
+</svg>

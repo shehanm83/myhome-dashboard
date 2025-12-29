@@ -97,6 +97,7 @@ async def get_weather_data(
             "condition_text": weather_response["current"].get("condition_text"),
             "humidity": weather_response["current"].get("humidity"),
             "wind_speed": weather_response["current"].get("wind_speed"),
+            "is_day": weather_response["current"].get("is_day", True),
         },
         forecast=forecast[:5],
         fetched_at=datetime.fromisoformat(weather_response["fetched_at"]),

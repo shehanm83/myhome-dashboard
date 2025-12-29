@@ -416,3 +416,37 @@ class APIClient(QObject):
             f"/protected/{view_name}/verify",
             json={"pin": pin},
         )
+
+    # Budget endpoints
+    def get_budget_summary(self, months: int = 5) -> Dict[str, Any]:
+        """Get budget summary synchronously."""
+        return self._make_request(
+            "GET",
+            "/budget/summary",
+            params={"months": months},
+        )
+
+    def get_budget_summary_async(
+        self,
+        months: int = 5,
+        on_success: Optional[Callable] = None,
+        on_error: Optional[Callable] = None,
+    ) -> None:
+        """Get budget summary asynchronously."""
+        self._run_async(
+            lambda: self.get_budget_summary(months),
+            on_success,
+            on_error,
+        )
+
+    def get_budget_categories(self) -> List[Dict[str, Any]]:
+        """Get budget categories synchronously."""
+        return self._make_request("GET", "/budget/categories")
+
+    def get_budget_categories_async(
+        self,
+        on_success: Optional[Callable] = None,
+        on_error: Optional[Callable] = None,
+    ) -> None:
+        """Get budget categories asynchronously."""
+        self._run_async(self.get_budget_categories, on_success, on_error)

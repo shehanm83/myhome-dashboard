@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="moonGrad3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#F5F5DC"/>
+      <stop offset="50%" style="stop-color:#FFFACD"/>
+      <stop offset="100%" style="stop-color:#E0E0B0"/>
+    </linearGradient>
+    <linearGradient id="nightCloudGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#9EAFC2"/>
+      <stop offset="100%" style="stop-color:#6B7D8F"/>
+    </linearGradient>
+    <filter id="moonGlow3">
+      <feGaussianBlur stdDeviation="1" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="cloudShadow">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <!-- Stars -->
+  <g fill="#FFFACD" opacity="0.7">
+    <circle cx="8" cy="8" r="1"/>
+    <circle cx="56" cy="10" r="0.8"/>
+  </g>
+  <!-- Moon behind -->
+  <g transform="translate(-4, -6)" filter="url(#moonGlow3)">
+    <circle cx="22" cy="22" r="11" fill="url(#moonGrad3)"/>
+    <circle cx="28" cy="18" r="9" fill="#1a1a2e"/>
+  </g>
+  <!-- Cloud in front -->
+  <g filter="url(#cloudShadow)">
+    <ellipse cx="36" cy="42" rx="18" ry="12" fill="url(#nightCloudGrad)"/>
+    <ellipse cx="26" cy="36" rx="12" ry="10" fill="url(#nightCloudGrad)"/>
+    <ellipse cx="44" cy="38" rx="10" ry="8" fill="url(#nightCloudGrad)"/>
+    <ellipse cx="34" cy="32" rx="8" ry="6" fill="url(#nightCloudGrad)"/>
+  </g>
+</svg>

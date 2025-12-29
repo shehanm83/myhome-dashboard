@@ -6,7 +6,7 @@ Provides a modal dialog for entering PINs to access protected views.
 import logging
 from typing import Optional
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QDialog,
@@ -56,7 +56,7 @@ class PinDialog(QDialog):
     """Modal dialog for PIN entry.
 
     Provides a numeric keypad for entering 4-6 digit PINs.
-    No lockout policy - unlimited retry attempts.
+    Supports lockout display when too many attempts have been made.
 
     Signals:
         pin_entered: Emitted when a complete PIN is submitted.
@@ -86,6 +86,9 @@ class PinDialog(QDialog):
         self._view_name = view_name
         self._pin = ""
         self._error_message = ""
+        self._is_locked = False
+        self._lockout_remaining = 0
+        self._lockout_timer: Optional[QTimer] = None
 
         self._setup_ui()
         self._connect_signals()
@@ -325,3 +328,129 @@ class PinDialog(QDialog):
             name: New view name to display.
         """
         self._view_name = name
+
+    def show_remaining_attempts(self, remaining: int) -> None:
+        """Display remaining attempts before lockout.
+
+        Args:
+            remaining: Number of attempts remaining.
+        """
+        if remaining <= 2:
+            # Show warning for low remaining attempts
+            self._error_label.setStyleSheet("""
+                QLabel {
+                    color: #ff9800;
+                    font-size: 14px;
+                    min-height: 20px;
+                }
+            """)
+            self._error_label.setText(f"Warning: {remaining} attempt(s) remaining")
+        else:
+            self._error_label.setStyleSheet("""
+                QLabel {
+                    color: #f44336;
+                    font-size: 14px;
+                    min-height: 20px;
+                }
+            """)
+            self._error_label.setText(f"Incorrect PIN. {remaining} attempt(s) remaining")
+
+        # Clear PIN on error
+        self._pin = ""
+        self._update_display()
+
+    def show_lockout(self, remaining_seconds: int) -> None:
+        """Display lockout state with countdown timer.
+
+        Args:
+            remaining_seconds: Seconds until lockout expires.
+        """
+        self._is_locked = True
+        self._lockout_remaining = remaining_seconds
+
+        # Disable input
+        self._set_input_enabled(False)
+
+        # Update error label with lockout message
+        self._error_label.setStyleSheet("""
+            QLabel {
+                color: #f44336;
+                font-size: 14px;
+                min-height: 20px;
+                font-weight: bold;
+            }
+        """)
+        self._update_lockout_display()
+
+        # Start countdown timer
+        if self._lockout_timer is None:
+            self._lockout_timer = QTimer(self)
+            self._lockout_timer.timeout.connect(self._on_lockout_tick)
+
+        self._lockout_timer.start(1000)  # Update every second
+
+        logger.info(f"PIN dialog locked for {remaining_seconds} seconds")
+
+    def _update_lockout_display(self) -> None:
+        """Update the lockout countdown display."""
+        minutes = self._lockout_remaining // 60
+        seconds = self._lockout_remaining % 60
+
+        if minutes > 0:
+            time_str = f"{minutes}m {seconds}s"
+        else:
+            time_str = f"{seconds}s"
+
+        self._error_label.setText(f"Locked. Try again in {time_str}")
+
+    def _on_lockout_tick(self) -> None:
+        """Handle lockout timer tick."""
+        self._lockout_remaining -= 1
+
+        if self._lockout_remaining <= 0:
+            # Lockout expired
+            self._clear_lockout()
+        else:
+            self._update_lockout_display()
+
+    def _clear_lockout(self) -> None:
+        """Clear the lockout state."""
+        self._is_locked = False
+        self._lockout_remaining = 0
+
+        if self._lockout_timer:
+            self._lockout_timer.stop()
+
+        # Re-enable input
+        self._set_input_enabled(True)
+
+        # Clear error display
+        self._error_label.setStyleSheet("""
+            QLabel {
+                color: #f44336;
+                font-size: 14px;
+                min-height: 20px;
+            }
+        """)
+        self._clear_error()
+
+        logger.debug("PIN dialog lockout cleared")
+
+    def _set_input_enabled(self, enabled: bool) -> None:
+        """Enable or disable PIN input controls.
+
+        Args:
+            enabled: Whether to enable input.
+        """
+        self._submit_btn.setEnabled(enabled and len(self._pin) >= self.MIN_PIN_LENGTH)
+        self._pin_display.setEnabled(enabled)
+
+        # Disable/enable keypad buttons
+        # Find all PinButton widgets and disable them
+        for child in self.findChildren(PinButton):
+            child.setEnabled(enabled)
+
+    @property
+    def is_locked(self) -> bool:
+        """Check if dialog is in lockout state."""
+        return self._is_locked

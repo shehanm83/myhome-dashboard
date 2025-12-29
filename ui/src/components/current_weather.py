@@ -218,9 +218,10 @@ class CurrentWeatherDisplay(QWidget):
         else:
             self._temp_label.setText("--°C")
 
-        # Condition icon
+        # Condition icon (use night icon if not daytime)
         condition = weather_data.get("condition", "unknown")
-        self._weather_icon.set_condition(condition)
+        is_day = weather_data.get("is_day", True)
+        self._weather_icon.set_condition(condition, is_day)
 
         # Condition text
         condition_text = weather_data.get("condition_text", "Unknown")

@@ -13,6 +13,13 @@ from src.models.settings import DEFAULT_SETTINGS, SystemSettings
 
 # Import all models to ensure they are registered with Base.metadata
 # This is required for create_all to work correctly
+from src.models.budget import (  # noqa: F401
+    BudgetCategory,
+    ElectricityBill,
+    MonthlyAllocation,
+    Transaction,
+    seed_budget_categories,
+)
 from src.models.event import Event  # noqa: F401
 from src.models.note import Note  # noqa: F401
 from src.models.protected_view import ProtectedViewConfig  # noqa: F401
@@ -53,12 +60,13 @@ def seed_default_settings(db: Session) -> None:
 def init_db() -> None:
     """Initialize the database.
 
-    Creates all tables and seeds default settings.
+    Creates all tables and seeds default settings and budget categories.
     """
     create_tables()
 
     with SessionLocal() as db:
         seed_default_settings(db)
+        seed_budget_categories(db)
 
 
 def drop_tables() -> None:

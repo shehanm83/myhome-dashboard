@@ -4,6 +4,8 @@ Provides secure PIN hashing and verification for protected views.
 """
 
 import logging
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import bcrypt
@@ -14,11 +16,30 @@ from src.models.protected_view import ProtectedViewConfig
 logger = logging.getLogger(__name__)
 
 
+@dataclass
+class PinVerificationResult:
+    """Result of a PIN verification attempt.
+
+    Attributes:
+        valid: Whether the PIN was correct.
+        is_locked: Whether the view is currently locked.
+        locked_until: When the lockout expires (if locked).
+        remaining_attempts: Attempts remaining before lockout (if not locked).
+        remaining_seconds: Seconds until lockout expires (if locked).
+    """
+
+    valid: bool
+    is_locked: bool = False
+    locked_until: Optional[datetime] = None
+    remaining_attempts: Optional[int] = None
+    remaining_seconds: Optional[int] = None
+
+
 class PinService:
     """Service for PIN hashing and verification.
 
     Uses bcrypt for secure password hashing with configurable work factor.
-    No lockout policy is implemented per specification.
+    Implements lockout policy: 5 failed attempts results in 5-minute lockout.
     """
 
     # Work factor for bcrypt (12 is a good balance of security and performance)
@@ -159,8 +180,13 @@ class PinService:
         db: Session,
         view_name: str,
         pin: str,
-    ) -> bool:
-        """Verify a PIN for accessing a protected view.
+    ) -> PinVerificationResult:
+        """Verify a PIN for accessing a protected view with lockout support.
+
+        Implements lockout policy:
+        - After 5 consecutive failed attempts, view is locked for 5 minutes
+        - Successful verification resets the counter
+        - During lockout, all attempts are rejected without PIN check
 
         Args:
             db: Database session.
@@ -168,23 +194,103 @@ class PinService:
             pin: PIN to verify.
 
         Returns:
-            True if PIN is correct, False otherwise.
-            Also returns False if view is not protected.
+            PinVerificationResult with verification status and lockout info.
         """
         config = self.get_view_config(db, view_name)
 
         if not config:
             logger.warning(f"No PIN configured for view: {view_name}")
-            return False
+            return PinVerificationResult(valid=False)
 
-        result = self.verify_pin(pin, config.pin_hash)
+        now = datetime.now(timezone.utc)
 
-        if result:
+        # Check if currently locked
+        if config.locked_until and config.locked_until > now:
+            remaining = int((config.locked_until - now).total_seconds())
+            logger.debug(f"View {view_name} is locked for {remaining} more seconds")
+            return PinVerificationResult(
+                valid=False,
+                is_locked=True,
+                locked_until=config.locked_until,
+                remaining_seconds=remaining,
+            )
+
+        # Clear expired lockout
+        if config.locked_until and config.locked_until <= now:
+            config.locked_until = None
+            config.failed_attempts = 0
+
+        # Verify the PIN
+        is_valid = self.verify_pin(pin, config.pin_hash)
+
+        if is_valid:
+            # Reset failed attempts on success
+            config.failed_attempts = 0
+            config.locked_until = None
+            db.commit()
             logger.debug(f"PIN verified for view: {view_name}")
-        else:
-            logger.debug(f"Invalid PIN attempt for view: {view_name}")
+            return PinVerificationResult(valid=True)
 
-        return result
+        # Handle failed attempt
+        config.failed_attempts += 1
+        remaining_attempts = ProtectedViewConfig.MAX_FAILED_ATTEMPTS - config.failed_attempts
+
+        if config.failed_attempts >= ProtectedViewConfig.MAX_FAILED_ATTEMPTS:
+            # Lock the view
+            config.locked_until = now + timedelta(
+                seconds=ProtectedViewConfig.LOCKOUT_DURATION_SECONDS
+            )
+            remaining_seconds = ProtectedViewConfig.LOCKOUT_DURATION_SECONDS
+            db.commit()
+            logger.warning(f"View {view_name} locked after {config.failed_attempts} failed attempts")
+            return PinVerificationResult(
+                valid=False,
+                is_locked=True,
+                locked_until=config.locked_until,
+                remaining_seconds=remaining_seconds,
+            )
+
+        db.commit()
+        logger.debug(f"Invalid PIN attempt for view: {view_name} ({remaining_attempts} attempts remaining)")
+        return PinVerificationResult(
+            valid=False,
+            remaining_attempts=remaining_attempts,
+        )
+
+    def check_lockout_status(
+        self,
+        db: Session,
+        view_name: str,
+    ) -> PinVerificationResult:
+        """Check lockout status for a view without attempting verification.
+
+        Args:
+            db: Database session.
+            view_name: Name of the protected view.
+
+        Returns:
+            PinVerificationResult with lockout status.
+        """
+        config = self.get_view_config(db, view_name)
+
+        if not config:
+            return PinVerificationResult(valid=False)
+
+        now = datetime.now(timezone.utc)
+
+        if config.locked_until and config.locked_until > now:
+            remaining = int((config.locked_until - now).total_seconds())
+            return PinVerificationResult(
+                valid=False,
+                is_locked=True,
+                locked_until=config.locked_until,
+                remaining_seconds=remaining,
+            )
+
+        return PinVerificationResult(
+            valid=False,
+            remaining_attempts=ProtectedViewConfig.MAX_FAILED_ATTEMPTS - config.failed_attempts,
+        )
 
 
 # Singleton instance

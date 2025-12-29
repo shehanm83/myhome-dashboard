@@ -189,6 +189,7 @@ class WeatherSyncService:
                 "weather_code",
                 "relative_humidity_2m",
                 "wind_speed_10m",
+                "is_day",
             ],
             "daily": [
                 "weather_code",
@@ -227,6 +228,7 @@ class WeatherSyncService:
             current_condition = get_condition_from_code(current_wmo_code)
             current_humidity = current.get("relative_humidity_2m")
             current_wind_speed = current.get("wind_speed_10m")
+            is_day = current.get("is_day", 1) == 1  # Open-Meteo returns 1 for day, 0 for night
 
             # Parse daily forecast
             daily = data.get("daily", {})
@@ -268,6 +270,7 @@ class WeatherSyncService:
             weather_data.current_condition = current_condition["code"]
             weather_data.current_humidity = current_humidity
             weather_data.current_wind_speed = current_wind_speed
+            weather_data.is_day = is_day
             weather_data.forecast_json = json.dumps(forecast_list)
             weather_data.fetched_at = datetime.now(timezone.utc)
 
@@ -334,6 +337,7 @@ class WeatherSyncService:
                 "condition_text": condition_info["text"] if condition_info else "Unknown",
                 "humidity": weather.current_humidity,
                 "wind_speed": float(weather.current_wind_speed) if weather.current_wind_speed else None,
+                "is_day": weather.is_day if weather.is_day is not None else True,
             },
             "forecast": forecast_list,
             "fetched_at": weather.fetched_at.isoformat(),

@@ -37,9 +37,15 @@ class VerifyPinResponse(BaseModel):
 
     Attributes:
         valid: True if PIN was correct, False otherwise.
+        remaining_attempts: Remaining attempts before lockout (only on failure).
+        message: Human-readable message.
     """
 
     valid: bool
+    remaining_attempts: int | None = Field(
+        None, description="Remaining attempts before lockout (only on failure)"
+    )
+    message: str | None = Field(None, description="Human-readable message")
 
 
 class SetPinRequest(BaseModel):
@@ -79,3 +85,19 @@ class ProtectedViewConfigResponse(BaseModel):
 
 # Valid view names that can be protected
 ValidViewName = Literal["budget", "private_notes"]
+
+
+class LockoutResponse(BaseModel):
+    """Response schema for lockout status (429 response).
+
+    Attributes:
+        locked: Always true for lockout response.
+        locked_until: When the lockout expires (ISO 8601 format).
+        remaining_seconds: Seconds until lockout expires.
+        message: Human-readable lockout message.
+    """
+
+    locked: bool = Field(True, description="Always true for lockout response")
+    locked_until: str = Field(..., description="When the lockout expires (ISO 8601)")
+    remaining_seconds: int = Field(..., description="Seconds until lockout expires")
+    message: str = Field(..., description="Human-readable lockout message")

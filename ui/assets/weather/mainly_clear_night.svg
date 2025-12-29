@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="moonGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#F5F5DC"/>
+      <stop offset="50%" style="stop-color:#FFFACD"/>
+      <stop offset="100%" style="stop-color:#E0E0B0"/>
+    </linearGradient>
+    <linearGradient id="thinCloudGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#B8C6D6;stop-opacity:0.7"/>
+      <stop offset="100%" style="stop-color:#8BA3BB;stop-opacity:0.5"/>
+    </linearGradient>
+    <filter id="moonGlow2">
+      <feGaussianBlur stdDeviation="1.5" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <!-- Stars -->
+  <g fill="#FFFACD" opacity="0.8">
+    <circle cx="10" cy="10" r="1.2"/>
+    <circle cx="54" cy="12" r="1"/>
+    <circle cx="6" cy="36" r="0.8"/>
+  </g>
+  <!-- Crescent Moon -->
+  <g filter="url(#moonGlow2)">
+    <circle cx="28" cy="24" r="14" fill="url(#moonGrad2)"/>
+    <circle cx="35" cy="20" r="12" fill="#1a1a2e"/>
+  </g>
+  <!-- Thin wispy clouds -->
+  <g opacity="0.6">
+    <ellipse cx="40" cy="50" rx="16" ry="6" fill="url(#thinCloudGrad)"/>
+    <ellipse cx="20" cy="54" rx="10" ry="4" fill="url(#thinCloudGrad)"/>
+  </g>
+</svg>
